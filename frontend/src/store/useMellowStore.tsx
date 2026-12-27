@@ -1,12 +1,25 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import { clearRuntimeAccessCode, deleteSession } from '../api/mellowApi';
 import type {
   AnimationIntensity,
   AppView,
   MoodId,
   SanctuaryFeature,
+  SessionMode,
   ThemeMode,
 } from '../types/mellow';
 import { usePrefersReducedMotion } from '../hooks/useReducedMotionPref';
+
+export interface ActiveSessionInfo {
+  sessionId: string;
+  sessionToken: string;
+  mode?: SessionMode;
+  isDemo?: boolean;
+}
+
+const REQUIRE_ACCESS_GATE_BY_DEFAULT = Boolean(
+  (import.meta.env.VITE_API_BASE_URL ?? '').trim(),
+);
 
 interface MellowState {
   theme: ThemeMode;
@@ -27,8 +40,12 @@ interface MellowState {
   activePreview: SanctuaryFeature | null;
   openFeaturePreview: (feature: SanctuaryFeature) => void;
   closeFeaturePreview: () => void;
-  activeSession: { sessionId: string; sessionToken: string } | null;
-  setActiveSession: (session: { sessionId: string; sessionToken: string } | null) => void;
+  activeSession: ActiveSessionInfo | null;
+  setActiveSession: (session: ActiveSessionInfo | null) => void;
+  accessLocked: boolean;
+  unlockWithSession: (session: ActiveSessionInfo) => void;
+  requireUnlock: () => void;
+  lockMellow: () => Promise<void>;
 }
 
 const MellowContext = createContext<MellowState | null>(null);
@@ -68,7 +85,8 @@ export function MellowProvider({ children }: { children: ReactNode }) {
   const [selectedMoods, setSelectedMoods] = useState<MoodId[]>([]);
   const [moodSkipped, setMoodSkipped] = useState(false);
   const [activePreview, setActivePreview] = useState<SanctuaryFeature | null>(null);
-  const [activeSession, setActiveSession] = useState<{ sessionId: string; sessionToken: string } | null>(null);
+  const [activeSession, setActiveSession] = useState<ActiveSessionInfo | null>(null);
+  const [accessLocked, setAccessLocked] = useState<boolean>(REQUIRE_ACCESS_GATE_BY_DEFAULT);
 
   const effectiveMotion: AnimationIntensity = prefersReducedMotion
     ? 'reduced'
@@ -141,8 +159,35 @@ export function MellowProvider({ children }: { children: ReactNode }) {
       closeFeaturePreview: () => setActivePreview(null),
       activeSession,
       setActiveSession,
+      accessLocked,
+      unlockWithSession: (session: ActiveSessionInfo) => {
+        setActiveSession(session);
+        setAccessLocked(false);
+      },
+      requireUnlock: () => {
+        clearRuntimeAccessCode();
+        setActiveSession(null);
+        setAccessLocked(true);
+      },
+      lockMellow: async () => {
+        const current = activeSession;
+        if (current) {
+          await deleteSession({
+            sessionId: current.sessionId,
+            sessionToken: current.sessionToken,
+          }).catch(() => {
+            // Clear local credentials even if server session already expired
+          });
+        }
+        clearRuntimeAccessCode();
+        setActiveSession(null);
+        setActiveView('home');
+        setSelectedMoods([]);
+        setMoodSkipped(false);
+        setAccessLocked(true);
+      },
     }),
-    [theme, animationIntensity, effectiveMotion, activeView, selectedMoods, moodSkipped, activePreview, activeSession],
+    [theme, animationIntensity, effectiveMotion, activeView, selectedMoods, moodSkipped, activePreview, activeSession, accessLocked],
   );
 
   return <MellowContext.Provider value={value}>{children}</MellowContext.Provider>;

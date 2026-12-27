@@ -53,7 +53,7 @@ function makeId(): string {
 }
 
 export function CompanionView() {
-  const { selectedMoods, openHome, setActiveSession } = useMellowStore();
+  const { selectedMoods, openHome, activeSession, setActiveSession, requireUnlock } = useMellowStore();
 
   const initialMoodLabels = useMemo(
     () =>
@@ -67,8 +67,8 @@ export function CompanionView() {
   const [language, setLanguage] = useState<LanguagePreference>('auto');
   const [supportIntent, setSupportIntent] = useState<SupportIntent | undefined>(undefined);
 
-  const [sessionId, setSessionId] = useState<string | null>(null);
-  const [sessionToken, setSessionToken] = useState<string | null>(null);
+  const [sessionId, setSessionId] = useState<string | null>(() => activeSession?.sessionId ?? null);
+  const [sessionToken, setSessionToken] = useState<string | null>(() => activeSession?.sessionToken ?? null);
   const [activeEmotions, setActiveEmotions] = useState<EmotionHypothesis[]>([]);
   const [declinedActivityIds, setDeclinedActivityIds] = useState<Set<string>>(new Set());
   const [acceptedActivityIds, setAcceptedActivityIds] = useState<Set<string>>(new Set());
@@ -127,6 +127,10 @@ export function CompanionView() {
       } catch (err) {
         if (err instanceof DOMException && err.name === 'AbortError') return;
         const apiErr = err instanceof MellowApiError ? err : null;
+        if (apiErr?.code === 'access_denied' || apiErr?.code === 'access_control_not_configured') {
+          requireUnlock();
+          return;
+        }
         setSessionId(null);
         setSessionToken(null);
         setErrorBanner({
@@ -139,24 +143,36 @@ export function CompanionView() {
         setInitializing(false);
       }
     },
-    [initialMoodLabels, language],
+    [initialMoodLabels, language, requireUnlock, setActiveSession],
   );
 
   useEffect(() => {
     const controller = new AbortController();
+    const hasUnlockedSession = Boolean(activeSession?.sessionId && activeSession?.sessionToken);
+
     fetchHealth(controller.signal)
       .then((health) => {
         setAiAvailable(health.ai_enabled);
         const preferred = health.default_mode;
         setMode(preferred);
+        if (hasUnlockedSession) {
+          setStatusNote(
+            preferred === 'demo'
+              ? 'Demo Mode active — responses are deterministic prototype replies, not live AI.'
+              : 'Live Gemini session active — API errors never silently switch to Demo Mode.',
+          );
+          return undefined;
+        }
         return startNewSession(preferred, true);
       })
       .catch((err) => {
         if (err instanceof DOMException && err.name === 'AbortError') return;
-        setErrorBanner({
-          message:
-            'Unable to reach the Mellow backend. Make sure it is running on port 8000, or retry.',
-        });
+        if (!hasUnlockedSession) {
+          setErrorBanner({
+            message:
+              'Unable to reach the Mellow backend. On free-tier hosting it may be waking up (30–60s) — please retry.',
+          });
+        }
       });
 
     return () => {
@@ -274,6 +290,10 @@ export function CompanionView() {
     } catch (err) {
       if (err instanceof DOMException && err.name === 'AbortError') return;
       const apiErr = err instanceof MellowApiError ? err : null;
+      if (apiErr?.code === 'access_denied' || apiErr?.code === 'access_control_not_configured') {
+        requireUnlock();
+        return;
+      }
       const isExpired = apiErr?.code === 'session_expired' || apiErr?.status === 401;
       setErrorBanner({
         code: apiErr?.code,

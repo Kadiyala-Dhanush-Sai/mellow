@@ -1,4 +1,4 @@
-import { Moon, ShieldCheck, Sparkles, Sun, BookOpen, MessageCircleHeart, Music2, Shapes, Wind, Home } from 'lucide-react';
+import { Lock, Moon, ShieldCheck, Sparkles, Sun, BookOpen, MessageCircleHeart, Music2, Shapes, Wind, Home } from 'lucide-react';
 import { SANCTUARY_FEATURES } from '../../data/phaseFeatures';
 import { useMellowStore } from '../../store/useMellowStore';
 import type { AnimationIntensity, SanctuarySectionId } from '../../types/mellow';
@@ -30,6 +30,8 @@ export function NavBar() {
     openView,
     openHome,
     openFeaturePreview,
+    activeSession,
+    lockMellow,
   } = useMellowStore();
 
   const handleCycleMotion = () => {
@@ -91,6 +93,19 @@ export function NavBar() {
           </nav>
 
           <div className="flex items-center gap-2">
+            {activeSession && (
+              <button
+                type="button"
+                onClick={() => void lockMellow()}
+                className="inline-flex h-9 cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border)] bg-[var(--bg-elevated)] px-2.5 text-xs font-medium text-[var(--text-muted)] transition-colors hover:border-[var(--peach)] hover:text-[var(--peach)]"
+                aria-label="Lock Mellow and clear access credentials"
+                title="Lock Mellow"
+              >
+                <Lock className="h-3.5 w-3.5" aria-hidden="true" />
+                <span className="hidden lg:inline">Lock</span>
+              </button>
+            )}
+
             <button
               type="button"
               onClick={() => openView('privacy')}
