@@ -25,3 +25,12 @@
 
 ## 5. Deletion Controls
 Users can independently export or delete journal data, reset personalization preferences, end/delete the current conversation, or run **Delete all Mellow data** in the Privacy Centre (removes Mellow's IndexedDB database and `mellow.*` `localStorage` keys without touching unrelated browser data).
+
+---
+
+## 6. Google Gemini API Data-Handling Summary (Verified 2026-12-27)
+Per Google's official Gemini API Additional Terms of Service:
+- **Free Tier (Unpaid):** Prompts and responses **may** be used to improve Google products/models and read by human reviewers (with identifiers stripped). Google explicitly advises: **do not submit sensitive, confidential, or personal information to Unpaid Services.** (EEA, Switzerland, and UK receive paid-tier protections by default.)
+- **Paid Tier (Billing Linked):** Prompts and responses are **not** used to train or improve Google models. Short-term safety/abuse logging still occurs for policy enforcement. For strict Zero Data Retention (ZDR), Google directs enterprises to Vertex AI.
+
+Because Mellow is a development prototype, test with **fictional scenarios only** unless operating on an appropriately contracted tier with proper user disclosures.

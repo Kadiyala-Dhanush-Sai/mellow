@@ -27,6 +27,8 @@ interface MellowState {
   activePreview: SanctuaryFeature | null;
   openFeaturePreview: (feature: SanctuaryFeature) => void;
   closeFeaturePreview: () => void;
+  activeSession: { sessionId: string; sessionToken: string } | null;
+  setActiveSession: (session: { sessionId: string; sessionToken: string } | null) => void;
 }
 
 const MellowContext = createContext<MellowState | null>(null);
@@ -66,6 +68,7 @@ export function MellowProvider({ children }: { children: ReactNode }) {
   const [selectedMoods, setSelectedMoods] = useState<MoodId[]>([]);
   const [moodSkipped, setMoodSkipped] = useState(false);
   const [activePreview, setActivePreview] = useState<SanctuaryFeature | null>(null);
+  const [activeSession, setActiveSession] = useState<{ sessionId: string; sessionToken: string } | null>(null);
 
   const effectiveMotion: AnimationIntensity = prefersReducedMotion
     ? 'reduced'
@@ -136,8 +139,10 @@ export function MellowProvider({ children }: { children: ReactNode }) {
         setActivePreview(feature);
       },
       closeFeaturePreview: () => setActivePreview(null),
+      activeSession,
+      setActiveSession,
     }),
-    [theme, animationIntensity, effectiveMotion, activeView, selectedMoods, moodSkipped, activePreview],
+    [theme, animationIntensity, effectiveMotion, activeView, selectedMoods, moodSkipped, activePreview, activeSession],
   );
 
   return <MellowContext.Provider value={value}>{children}</MellowContext.Provider>;

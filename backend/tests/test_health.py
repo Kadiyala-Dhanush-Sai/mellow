@@ -16,7 +16,7 @@ def test_health_endpoint_phase_2_demo_default() -> None:
     assert response.status_code == 200
     payload = response.json()
     assert payload["status"] == "ok"
-    assert payload["phase"] == "6"
+    assert payload["phase"] == "7"
     assert payload["service"] == "mellow-backend"
     assert payload["ai_enabled"] is False
     assert payload["default_mode"] == "demo"

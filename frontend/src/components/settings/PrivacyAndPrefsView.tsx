@@ -1,5 +1,6 @@
 import { ArrowLeft, Download, RotateCcw, ShieldCheck, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { deleteSession } from '../../api/mellowApi';
 import {
   clearAllJournalEntries,
   downloadJsonFile,
@@ -16,7 +17,7 @@ import { useMellowStore } from '../../store/useMellowStore';
 import type { LanguagePreference } from '../../types/mellow';
 
 export default function PrivacyAndPrefsView() {
-  const { openHome, animationIntensity, setAnimationIntensity } = useMellowStore();
+  const { openHome, animationIntensity, setAnimationIntensity, activeSession, setActiveSession } = useMellowStore();
   const [prefs, setPrefs] = useState<MellowPreferences>(() => loadPreferences());
   const [notice, setNotice] = useState<string | null>(null);
   const [confirmClearAll, setConfirmClearAll] = useState(false);
@@ -51,13 +52,26 @@ export default function PrivacyAndPrefsView() {
   };
 
   const handleDeleteAllLocal = async () => {
+    let serverWarning = '';
+    if (activeSession) {
+      try {
+        await deleteSession({
+          sessionId: activeSession.sessionId,
+          sessionToken: activeSession.sessionToken,
+        });
+        setActiveSession(null);
+      } catch {
+        serverWarning =
+          ' Note: the active server session could not be deleted (it may already have expired or the backend may be unreachable).';
+      }
+    }
     await clearAllJournalEntries().catch(() => {});
     clearAllMellowLocalData();
     setPrefs(resetPreferences());
     setConfirmClearAll(false);
     setNotice(
-      'All Mellow browser-local data deleted. Unrelated browser data was untouched. ' +
-        'Note: data previously sent to an external AI provider (if you used Live AI) cannot be deleted by Mellow.',
+      `All Mellow browser-local data deleted.${serverWarning} Unrelated browser data was untouched. ` +
+        'Data previously sent to an external AI provider (if you used Live AI) cannot be deleted by Mellow.',
     );
   };
 

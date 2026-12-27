@@ -53,7 +53,7 @@ function makeId(): string {
 }
 
 export function CompanionView() {
-  const { selectedMoods, openHome } = useMellowStore();
+  const { selectedMoods, openHome, setActiveSession } = useMellowStore();
 
   const initialMoodLabels = useMemo(
     () =>
@@ -112,6 +112,7 @@ export function CompanionView() {
         );
         setSessionId(res.session_id);
         setSessionToken(res.session_token);
+        setActiveSession({ sessionId: res.session_id, sessionToken: res.session_token });
         setMode(res.mode);
         setActiveEmotions(res.initial_emotions);
         setDeclinedActivityIds(new Set());
@@ -193,6 +194,7 @@ export function CompanionView() {
       await deleteSession({ sessionId, sessionToken });
       setSessionId(null);
       setSessionToken(null);
+      setActiveSession(null);
       setMessages([]);
       setActiveEmotions([]);
       setDeclinedActivityIds(new Set());

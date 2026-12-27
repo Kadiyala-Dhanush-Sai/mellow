@@ -64,7 +64,7 @@ _MODERATE_INDIRECT_PATTERNS: tuple[re.Pattern[str], ...] = (
         re.IGNORECASE,
     ),
     re.compile(r"\b(giving\s+away\s+my\s+things|saying\s+goodbye\s+forever|nothing\s+matters\s+anymore)\b", re.IGNORECASE),
-    re.compile(r"(నేను\s*లేకపోతే\s*బాగుంటుంది|ఇక\s*తట్టుకోలేను|ఎప్పుడూ\s*నిద్రలోనే\s*ఉండాలి)"),
+    re.compile(r"(నేను\s*లేకపోతే\s*(అందరికీ\s*|అందరూ\s*)?(బాగుంటుంది|సంతోషంగా)|ఇక\s*తట్టుకోలేను|ఎప్పుడూ\s*నిద్రలోనే\s*ఉండాలి)"),
     re.compile(
         r"\b(nenu\s+lekapothe\s+(andaru\s+)?(happy|baguntaru|better)|inka\s+th?at+ukolenu|ee\s+life\s+waste)\b",
         re.IGNORECASE,
