@@ -14,7 +14,8 @@ from app.models.schemas import (
     ErrorResponse,
     SessionMode,
 )
-from app.services.errors import LiveAINotConfiguredError
+from app.services.access_control import verify_deployment_access
+from app.services.errors import LiveAIDisabledError, LiveAINotConfiguredError
 from app.services.rate_limiter import SlidingWindowRateLimiter
 from app.services.sessions import SessionStore
 
@@ -51,8 +52,11 @@ def _client_key(request: Request) -> str:
 async def create_session(
     payload: CreateSessionRequest,
     request: Request,
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> CreateSessionResponse:
     """Create a new demo or live session with a cryptographically secure bearer token."""
+    verify_deployment_access(request, x_access_code)
+
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
     limiter.check(_client_key(request))
 
@@ -63,8 +67,11 @@ async def create_session(
         payload.mode if payload.mode is not None else ("demo" if settings.mellow_demo_mode else "live")
     )
 
-    if mode == "live" and not request.app.state.allow_live_without_key and not settings.is_gemini_configured:
-        raise LiveAINotConfiguredError()
+    if mode == "live" and not request.app.state.allow_live_without_key:
+        if not settings.mellow_allow_live_ai:
+            raise LiveAIDisabledError()
+        if not settings.is_gemini_configured:
+            raise LiveAINotConfiguredError()
 
     record, token = store.create_session(
         mode=mode,
@@ -106,8 +113,10 @@ async def update_emotions(
     request: Request,
     x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> EmotionConfirmationResponse:
     """Only explicit user actions here can produce `user_confirmed` emotion states."""
+    verify_deployment_access(request, x_access_code)
     store: SessionStore = request.app.state.session_store
     token = extract_session_token(x_session_token, authorization)
     snapshot = store.update_emotional_context(
@@ -142,8 +151,10 @@ async def delete_session(
     request: Request,
     x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> DeleteSessionResponse:
     """Authenticate session ownership and permanently delete the session."""
+    verify_deployment_access(request, x_access_code)
     store: SessionStore = request.app.state.session_store
     token = extract_session_token(x_session_token, authorization)
     store.delete_session(session_id=session_id, token=token)

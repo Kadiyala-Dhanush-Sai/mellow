@@ -26,7 +26,13 @@ class ScriptedModel:
 
 
 def test_live_mode_unconfigured_returns_503_not_demo() -> None:
-    app = create_app(settings=Settings(gemini_api_key="", mellow_demo_mode=False))
+    app = create_app(
+        settings=Settings(
+            gemini_api_key="",
+            mellow_demo_mode=False,
+            mellow_allow_live_ai=True,
+        )
+    )
     client = TestClient(app)
     res = client.post("/api/v1/sessions", json={"mode": "live"})
     assert res.status_code == 503

@@ -4,8 +4,11 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Header, Request
 
+from app.config import Settings
 from app.models.schemas import ChatRequest, ChatResponse, ErrorResponse
 from app.routers.sessions import extract_session_token
+from app.services.access_control import verify_deployment_access
+from app.services.errors import LiveAIDisabledError
 from app.services.rate_limiter import SlidingWindowRateLimiter
 
 router = APIRouter(prefix="/api/v1", tags=["Chat"])
@@ -30,8 +33,19 @@ async def chat(
     request: Request,
     x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> ChatResponse:
     """Execute the explicit LangGraph conversation workflow without logging message content."""
+    verify_deployment_access(request, x_access_code)
+
+    settings: Settings = request.app.state.settings
+    if (
+        payload.mode == "live"
+        and not request.app.state.allow_live_without_key
+        and not settings.mellow_allow_live_ai
+    ):
+        raise LiveAIDisabledError()
+
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
     client_host = request.client.host if request.client else "unknown"
     limiter.check(f"ip:{client_host}")

@@ -124,7 +124,7 @@ def test_session_expiry_blocks_access() -> None:
 
 
 def test_bounded_history_and_mode_mismatch() -> None:
-    client = _make_demo_client(max_history_messages=4)
+    client = _make_demo_client(max_history_messages=4, mellow_allow_live_ai=True)
     s = client.post("/api/v1/sessions", json={"mode": "demo"}).json()
     headers = {"X-Session-Token": s["session_token"]}
 

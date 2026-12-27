@@ -34,20 +34,27 @@ def create_app(
     """Create and configure the Mellow FastAPI application."""
     cfg = settings or get_settings()
 
+    rate_limit_per_minute = cfg.rate_limit_per_minute
     app = FastAPI(
         title=cfg.app_name,
         version=cfg.app_version,
         description=(
-            "Mellow Phase 2 — Emotion-aware conversational AI prototype with ephemeral sessions, "
+            "Mellow — Emotion-aware conversational AI prototype with ephemeral sessions, "
             "layered safety screening, explicit Demo Mode, and LangGraph workflow."
         ),
+        docs_url=None if cfg.is_production else "/docs",
+        redoc_url=None if cfg.is_production else "/redoc",
+        openapi_url=None if cfg.is_production else "/openapi.json",
     )
 
     session_store = SessionStore(
         ttl_seconds=cfg.session_ttl_seconds,
         max_history_messages=cfg.max_history_messages,
     )
-    rate_limiter = SlidingWindowRateLimiter(limit_per_minute=cfg.rate_limit_per_minute)
+    rate_limiter = SlidingWindowRateLimiter(limit_per_minute=rate_limit_per_minute)
+    access_rate_limiter = SlidingWindowRateLimiter(
+        limit_per_minute=cfg.access_code_max_attempts_per_minute
+    )
     gemini_client = GeminiClient(cfg, model_override=model_override)
     conversation_graph = build_conversation_graph(
         settings=cfg,
@@ -58,6 +65,7 @@ def create_app(
     app.state.settings = cfg
     app.state.session_store = session_store
     app.state.rate_limiter = rate_limiter
+    app.state.access_rate_limiter = access_rate_limiter
     app.state.gemini_client = gemini_client
     app.state.conversation_graph = conversation_graph
     app.state.allow_live_without_key = model_override is not None

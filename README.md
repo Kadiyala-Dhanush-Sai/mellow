@@ -99,6 +99,7 @@ Latest verified suite: **55/55 backend pytest**, **Ruff clean**, **14/14 fronten
 - [Privacy & Data Lifecycle](docs/PRIVACY_AND_DATA.md)
 - [Performance Report](docs/PERFORMANCE_REPORT.md)
 - [Audio & Licenses](docs/AUDIO_AND_LICENSES.md)
+- [Deployment Guide](docs/DEPLOYMENT.md)
 - [Deployment Readiness](docs/DEPLOYMENT_READINESS.md)
 - [Project Status](PROJECT_STATUS.md)
 

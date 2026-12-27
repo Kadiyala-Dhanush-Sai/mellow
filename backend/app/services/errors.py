@@ -120,3 +120,33 @@ class SafetyAssessmentUnavailableError(MellowError):
             ),
             status_code=503,
         )
+
+
+class AccessControlNotConfiguredError(MellowError):
+    def __init__(self) -> None:
+        super().__init__(
+            code="access_control_not_configured",
+            message="Hosted access protection is not configured. Requests are paused fail-closed.",
+            status_code=503,
+        )
+
+
+class AccessDeniedError(MellowError):
+    def __init__(self) -> None:
+        super().__init__(
+            code="access_denied",
+            message="A valid access code is required for this controlled prototype.",
+            status_code=401,
+        )
+
+
+class LiveAIDisabledError(MellowError):
+    def __init__(self) -> None:
+        super().__init__(
+            code="live_ai_disabled",
+            message=(
+                "Hosted Live AI is currently disabled on this deployment. "
+                "Use Demo Mode for fictional prototype testing."
+            ),
+            status_code=403,
+        )

@@ -11,6 +11,17 @@ import type {
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
 
+// Purely in-memory access code (NEVER persisted to localStorage, Vite env, URLs, or logs)
+let runtimeAccessCode = '';
+
+export function setRuntimeAccessCode(code: string): void {
+  runtimeAccessCode = code.trim();
+}
+
+export function clearRuntimeAccessCode(): void {
+  runtimeAccessCode = '';
+}
+
 export class MellowApiError extends Error {
   readonly code: string;
   readonly status: number;
@@ -27,12 +38,18 @@ async function requestJson<T>(
   path: string,
   options: RequestInit = {},
 ): Promise<T> {
+  const extraHeaders: Record<string, string> = {};
+  if (runtimeAccessCode) {
+    extraHeaders['X-Access-Code'] = runtimeAccessCode;
+  }
+
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
+        ...extraHeaders,
         ...(options.headers ?? {}),
       },
     });
@@ -42,7 +59,7 @@ async function requestJson<T>(
     }
     throw new MellowApiError(
       'network_error',
-      'Unable to reach the Mellow server right now. Check that the backend is running and try again.',
+      'Unable to reach the Mellow server right now. On free-tier hosting the backend may be waking up (30–60 seconds) — please retry shortly.',
       0,
     );
   }

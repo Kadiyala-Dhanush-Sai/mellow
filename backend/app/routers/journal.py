@@ -20,8 +20,9 @@ from app.safety.fallbacks import (
     build_moderate_support_response,
 )
 from app.safety.output_validator import validate_output
+from app.services.access_control import verify_deployment_access
 from app.services.demo import detect_response_language
-from app.services.errors import MellowError
+from app.services.errors import LiveAIDisabledError, MellowError
 from app.services.gemini import GeminiClient
 from app.services.rate_limiter import SlidingWindowRateLimiter
 from app.services.sessions import SessionStore
@@ -70,8 +71,11 @@ async def reflect_on_journal_excerpt(
     request: Request,
     x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> JournalReflectionResponse:
     """Hard-enforces explicit per-request consent and never stores journal text on the server."""
+    verify_deployment_access(request, x_access_code)
+
     if not payload.explicit_consent:
         raise MellowError(
             "consent_required",
@@ -79,11 +83,18 @@ async def reflect_on_journal_excerpt(
             status_code=400,
         )
 
+    settings: Settings = request.app.state.settings
+    if (
+        payload.mode == "live"
+        and not request.app.state.allow_live_without_key
+        and not settings.mellow_allow_live_ai
+    ):
+        raise LiveAIDisabledError()
+
     limiter: SlidingWindowRateLimiter = request.app.state.rate_limiter
     client_host = request.client.host if request.client else "unknown"
     limiter.check(f"ip:{client_host}")
 
-    settings: Settings = request.app.state.settings
     store: SessionStore = request.app.state.session_store
     token = extract_session_token(x_session_token, authorization)
 

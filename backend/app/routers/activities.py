@@ -13,6 +13,7 @@ from app.models.schemas import (
     ErrorResponse,
 )
 from app.routers.sessions import extract_session_token
+from app.services.access_control import verify_deployment_access
 from app.services.errors import MellowError
 from app.services.sessions import SessionStore
 
@@ -44,8 +45,10 @@ async def record_activity_decision(
     request: Request,
     x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> ActivityDecisionResponse:
     """Only explicit user interaction can accept or decline a recommended activity."""
+    verify_deployment_access(request, x_access_code)
     if get_activity(payload.activity_id) is None:
         raise MellowError(
             "unknown_activity_id",
@@ -90,8 +93,10 @@ async def submit_activity_feedback(
     request: Request,
     x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
     authorization: str | None = Header(default=None, alias="Authorization"),
+    x_access_code: str | None = Header(default=None, alias="X-Access-Code"),
 ) -> ActivityFeedbackResponse:
     """Store optional user feedback ephemerally — never fabricated or auto-submitted."""
+    verify_deployment_access(request, x_access_code)
     if get_activity(payload.activity_id) is None:
         raise MellowError(
             "unknown_activity_id",

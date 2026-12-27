@@ -23,11 +23,8 @@ async def health(request: Request) -> HealthResponse:
         status="ok",
         phase=settings.app_phase,
         service="mellow-backend",
-        ai_enabled=settings.is_gemini_configured,
+        ai_enabled=settings.is_gemini_configured and settings.mellow_allow_live_ai,
         default_mode=default_mode,
         configured_model=settings.gemini_model,
-        message=(
-            "Phase 2 backend running. Conversational AI endpoints are ready "
-            f"(default mode: {default_mode})."
-        ),
+        message=f"Service operational (default mode: {default_mode}).",
     )

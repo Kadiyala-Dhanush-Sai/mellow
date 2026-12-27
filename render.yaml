@@ -1,0 +1,40 @@
+# Render Blueprint for Mellow Backend (Free Tier, Single Instance / Single Worker)
+# Docs: https://render.com/docs/blueprint-spec
+# IMPORTANT: Single instance ONLY until Redis/shared session & rate-limit stores are added.
+
+services:
+  - type: web
+    name: mellow-backend
+    runtime: python
+    plan: free
+    rootDir: backend
+    region: singapore
+    branch: main
+    healthCheckPath: /api/v1/health
+    autoDeploy: true
+    buildCommand: uv sync --frozen --no-dev
+    startCommand: .venv/bin/uvicorn app.main:app --host 0.0.0.0 --port $PORT --workers 1 --proxy-headers --forwarded-allow-ips='*'
+    envVars:
+      - key: PYTHON_VERSION
+        value: "3.12.16"
+      - key: MELLOW_ENV
+        value: production
+      - key: MELLOW_DEMO_MODE
+        value: "true"
+      - key: MELLOW_ALLOW_LIVE_AI
+        value: "false"
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash-lite
+      - key: SESSION_TTL_SECONDS
+        value: "3600"
+      - key: RATE_LIMIT_PER_MINUTE
+        value: "30"
+      - key: ACCESS_CODE_MAX_ATTEMPTS_PER_MINUTE
+        value: "10"
+      # Set these securely in Render Dashboard — NEVER commit real values!
+      - key: MELLOW_ACCESS_CODE
+        sync: false
+      - key: CORS_ORIGINS
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

@@ -6,6 +6,7 @@ Never hardcode or log secrets such as GEMINI_API_KEY.
 from __future__ import annotations
 
 from functools import lru_cache
+from typing import Literal
 
 from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -22,15 +23,22 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Mellow API"
-    app_version: str = "0.7.0"
-    app_phase: str = "7"
+    app_version: str = "0.8.0"
+    app_phase: str = "8"
+    mellow_env: Literal["development", "production"] = Field(default="development")
 
     # Gemini provider configuration (never exposed to frontend)
     gemini_api_key: str = Field(default="", repr=False)
     gemini_model: str = Field(default="gemini-3.5-flash-lite")
 
-    # Explicit mode configuration — live failures NEVER silently fall back to demo mode
+    # Explicit mode & hosted safety locks
+    # Keep MELLOW_DEMO_MODE=true and MELLOW_ALLOW_LIVE_AI=false for hosted demo deployments.
     mellow_demo_mode: bool = Field(default=True)
+    mellow_allow_live_ai: bool = Field(default=False)
+
+    # Server-enforced deployment access control (fail-closed when mellow_env == "production")
+    mellow_access_code: str = Field(default="", repr=False)
+    access_code_max_attempts_per_minute: int = Field(default=10, ge=1, le=100)
 
     # CORS origins (comma-separated string from env)
     cors_origins: str = Field(default="http://localhost:5173,http://127.0.0.1:5173")
@@ -57,6 +65,14 @@ class Settings(BaseSettings):
     @property
     def is_gemini_configured(self) -> bool:
         return bool(self.gemini_api_key and self.gemini_api_key.strip())
+
+    @property
+    def is_access_code_configured(self) -> bool:
+        return bool(self.mellow_access_code and self.mellow_access_code.strip())
+
+    @property
+    def is_production(self) -> bool:
+        return self.mellow_env == "production"
 
 
 @lru_cache(maxsize=1)
