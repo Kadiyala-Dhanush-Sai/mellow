@@ -34,19 +34,40 @@ export class MellowApiError extends Error {
   }
 }
 
+const DEFAULT_TIMEOUT_MS = 25000;
+
 async function requestJson<T>(
   path: string,
   options: RequestInit = {},
+  timeoutMs = DEFAULT_TIMEOUT_MS,
 ): Promise<T> {
   const extraHeaders: Record<string, string> = {};
   if (runtimeAccessCode) {
     extraHeaders['X-Access-Code'] = runtimeAccessCode;
   }
 
+  const timeoutController = new AbortController();
+  let timedOut = false;
+  const timerId = window.setTimeout(() => {
+    timedOut = true;
+    timeoutController.abort();
+  }, timeoutMs);
+
+  const externalSignal = options.signal;
+  const onExternalAbort = () => timeoutController.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      window.clearTimeout(timerId);
+      throw new DOMException('Aborted', 'AbortError');
+    }
+    externalSignal.addEventListener('abort', onExternalAbort, { once: true });
+  }
+
   let response: Response;
   try {
     response = await fetch(`${API_BASE}${path}`, {
       ...options,
+      signal: timeoutController.signal,
       headers: {
         'Content-Type': 'application/json',
         ...extraHeaders,
@@ -54,14 +75,26 @@ async function requestJson<T>(
       },
     });
   } catch (err) {
+    if (timedOut) {
+      throw new MellowApiError(
+        'timeout_error',
+        'The backend did not respond in time (it may be waking up from free-tier sleep). Please try again shortly.',
+        0,
+      );
+    }
     if (err instanceof DOMException && err.name === 'AbortError') {
       throw err;
     }
     throw new MellowApiError(
       'network_error',
-      'Unable to reach the Mellow server right now. On free-tier hosting the backend may be waking up (30–60 seconds) — please retry shortly.',
+      'Could not connect to the Mellow backend. Check your internet connection, CORS policy, or whether the backend service is running.',
       0,
     );
+  } finally {
+    window.clearTimeout(timerId);
+    if (externalSignal) {
+      externalSignal.removeEventListener('abort', onExternalAbort);
+    }
   }
 
   let data: unknown = null;

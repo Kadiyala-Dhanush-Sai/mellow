@@ -76,16 +76,16 @@ describe('AccessCodeGate Authentication Flow', () => {
     expect(input).toHaveAttribute('type', 'text');
 
     await user.type(input, 'wrong-code');
-    await user.click(screen.getByRole('button', { name: /unlock mellow/i }));
+    await user.click(screen.getByRole('button', { name: /^unlock$/i }));
     await waitFor(() => expect(screen.getByText(/incorrect access code/i)).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /unlock mellow/i }));
+    await user.click(screen.getByRole('button', { name: /^unlock$/i }));
     await waitFor(() => expect(screen.getByText(/too many attempts/i)).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /unlock mellow/i }));
-    await waitFor(() => expect(screen.getByText(/server is waking up/i)).toBeInTheDocument());
+    await user.click(screen.getByRole('button', { name: /^unlock$/i }));
+    await waitFor(() => expect(screen.getByText(/connection blocked or unreachable/i)).toBeInTheDocument());
 
-    await user.click(screen.getByRole('button', { name: /unlock mellow/i }));
+    await user.click(screen.getByRole('button', { name: /^unlock$/i }));
     await waitFor(() => expect(fetchMock).toHaveBeenCalledTimes(4));
 
     // Confirm code was NEVER written to localStorage or sessionStorage

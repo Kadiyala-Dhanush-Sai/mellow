@@ -86,7 +86,7 @@ export function MellowProvider({ children }: { children: ReactNode }) {
   const [moodSkipped, setMoodSkipped] = useState(false);
   const [activePreview, setActivePreview] = useState<SanctuaryFeature | null>(null);
   const [activeSession, setActiveSession] = useState<ActiveSessionInfo | null>(null);
-  const [accessLocked, setAccessLocked] = useState<boolean>(REQUIRE_ACCESS_GATE_BY_DEFAULT);
+  const [accessLocked, setAccessLocked] = useState<boolean>(false);
 
   const effectiveMotion: AnimationIntensity = prefersReducedMotion
     ? 'reduced'
@@ -181,10 +181,8 @@ export function MellowProvider({ children }: { children: ReactNode }) {
         }
         clearRuntimeAccessCode();
         setActiveSession(null);
+        setAccessLocked(REQUIRE_ACCESS_GATE_BY_DEFAULT);
         setActiveView('home');
-        setSelectedMoods([]);
-        setMoodSkipped(false);
-        setAccessLocked(true);
       },
     }),
     [theme, animationIntensity, effectiveMotion, activeView, selectedMoods, moodSkipped, activePreview, activeSession, accessLocked],

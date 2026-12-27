@@ -9,7 +9,6 @@ import { AmbientOrb } from './components/home/AmbientOrb';
 import { MoodSelector } from './components/home/MoodSelector';
 import { QuickAccessStrip } from './components/home/QuickAccessStrip';
 import { CompanionView } from './components/companion/CompanionView';
-import { AccessCodeGate } from './components/auth/AccessCodeGate';
 
 // Lazy-loaded Phase 5 spaces for fast initial load on low-powered hardware
 const MusicSanctuaryView = lazy(() => import('./components/music/MusicSanctuaryView'));
@@ -28,7 +27,7 @@ function ViewLoadingFallback() {
 
 function SanctuaryHome() {
   const greeting = useGreeting();
-  const { effectiveMotion, activeView, accessLocked } = useMellowStore();
+  const { effectiveMotion, activeView } = useMellowStore();
   const shouldAnimate = effectiveMotion !== 'reduced';
   const [companionMounted, setCompanionMounted] = useState(false);
 
@@ -37,14 +36,6 @@ function SanctuaryHome() {
       setCompanionMounted(true);
     }
   }, [activeView]);
-
-  if (accessLocked) {
-    return (
-      <MotionConfig reducedMotion={effectiveMotion === 'reduced' ? 'always' : 'user'}>
-        <AccessCodeGate />
-      </MotionConfig>
-    );
-  }
 
   return (
     <MotionConfig reducedMotion={effectiveMotion === 'reduced' ? 'always' : 'user'}>

@@ -111,3 +111,26 @@ def test_valid_access_code_allows_demo_and_blocks_live_ai_bypass() -> None:
     )
     assert live_ref.status_code == 403
     assert live_ref.json()["code"] == "live_ai_disabled"
+
+
+def test_cors_preflight_allows_x_access_code_header() -> None:
+    app = create_app(
+        settings=Settings(
+            mellow_env="production",
+            mellow_access_code="test-secret-code-123",
+            cors_origins="https://mellow-frontend.netlify.app",
+        )
+    )
+    client = TestClient(app)
+    res = client.options(
+        "/api/v1/sessions",
+        headers={
+            "Origin": "https://mellow-frontend.netlify.app",
+            "Access-Control-Request-Method": "POST",
+            "Access-Control-Request-Headers": "content-type,x-access-code",
+        },
+    )
+    assert res.status_code == 200
+    assert res.headers.get("access-control-allow-origin") == "https://mellow-frontend.netlify.app"
+    allow_headers = (res.headers.get("access-control-allow-headers") or "").lower()
+    assert "x-access-code" in allow_headers

@@ -30,6 +30,7 @@ import type {
   SupportIntent,
 } from '../../types/mellow';
 import { AmbientOrb } from '../home/AmbientOrb';
+import { AccessCodeGate } from '../auth/AccessCodeGate';
 import { ActivityRecommendationList } from './ActivityRecommendationList';
 import { EmotionChips } from './EmotionChips';
 import { SupportResourceCard } from './SupportResourceCard';
@@ -53,7 +54,8 @@ function makeId(): string {
 }
 
 export function CompanionView() {
-  const { selectedMoods, openHome, activeSession, setActiveSession, requireUnlock } = useMellowStore();
+  const { selectedMoods, openHome, activeSession, setActiveSession, accessLocked, requireUnlock } = useMellowStore();
+  const isRemoteBackend = Boolean((import.meta.env.VITE_API_BASE_URL ?? '').trim());
 
   const initialMoodLabels = useMemo(
     () =>
@@ -150,6 +152,13 @@ export function CompanionView() {
     const controller = new AbortController();
     const hasUnlockedSession = Boolean(activeSession?.sessionId && activeSession?.sessionToken);
 
+    // Do NOT auto-call protected backend endpoints before user unlocks on hosted deployments
+    if ((isRemoteBackend || accessLocked) && !hasUnlockedSession) {
+      return () => {
+        controller.abort();
+      };
+    }
+
     fetchHealth(controller.signal)
       .then((health) => {
         setAiAvailable(health.ai_enabled);
@@ -170,7 +179,9 @@ export function CompanionView() {
         if (!hasUnlockedSession) {
           setErrorBanner({
             message:
-              'Unable to reach the Mellow backend. On free-tier hosting it may be waking up (30–60s) — please retry.',
+              err instanceof MellowApiError
+                ? err.message
+                : 'Unable to reach the Mellow backend right now. Local spaces (Music, Calm, Play, and Journal) still work offline.',
           });
         }
       });
@@ -419,6 +430,25 @@ export function CompanionView() {
       setErrorBanner({ message: 'Could not save your optional feedback right now.' });
     }
   };
+
+  if ((isRemoteBackend || accessLocked) && !sessionId) {
+    return (
+      <div className="mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-6">
+        <AccessCodeGate
+          initialMoods={initialMoodLabels}
+          onCancel={openHome}
+          onUnlocked={(sess) => {
+            setSessionId(sess.sessionId);
+            setSessionToken(sess.sessionToken);
+            setMode('demo');
+            setStatusNote(
+              'Demo Mode active — responses are deterministic prototype replies, not live AI.',
+            );
+          }}
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-auto flex w-full max-w-4xl flex-1 flex-col px-4 pt-4 pb-24 sm:px-6 md:pb-8">
