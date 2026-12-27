@@ -1,0 +1,249 @@
+@import "tailwindcss";
+
+@theme {
+  --font-display: "Fraunces", Georgia, "Times New Roman", serif;
+  --font-sans: "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+}
+
+:root {
+  --bg: #fbf7f0;
+  --bg-elevated: #fffdf9;
+  --bg-soft: #f3ede2;
+  --border: #e6ddd0;
+  --border-strong: #d5c9b8;
+  --text: #262320;
+  --text-muted: #5b534a;
+  --text-subtle: #665e53;
+
+  --sage: #5c7d64;
+  --sage-soft: #e6efe7;
+  --sage-ring: rgba(92, 125, 100, 0.28);
+
+  --lavender: #7b70a8;
+  --lavender-soft: #eeeaf6;
+  --lavender-ring: rgba(123, 112, 168, 0.28);
+
+  --peach: #c47a5c;
+  --peach-soft: #f8eae2;
+  --peach-ring: rgba(196, 122, 92, 0.28);
+
+  --orb-a: #cfe0d2;
+  --orb-b: #dfd7ee;
+  --orb-c: #f4d6c7;
+  --orb-glow: rgba(139, 163, 143, 0.26);
+
+  --shadow-soft: 0 12px 32px -18px rgba(48, 39, 29, 0.14);
+  --shadow-pill: 0 4px 16px -8px rgba(48, 39, 29, 0.16);
+}
+
+[data-theme="dark"] {
+  --bg: #161513;
+  --bg-elevated: #201e1b;
+  --bg-soft: #2a2723;
+  --border: #34302a;
+  --border-strong: #464038;
+  --text: #f3ede4;
+  --text-muted: #ccc2b5;
+  --text-subtle: #b6ab9d;
+
+  --sage: #93b59a;
+  --sage-soft: rgba(147, 181, 154, 0.15);
+  --sage-ring: rgba(147, 181, 154, 0.34);
+
+  --lavender: #b4a9dc;
+  --lavender-soft: rgba(180, 169, 220, 0.15);
+  --lavender-ring: rgba(180, 169, 220, 0.34);
+
+  --peach: #e0a387;
+  --peach-soft: rgba(224, 163, 135, 0.15);
+  --peach-ring: rgba(224, 163, 135, 0.34);
+
+  --orb-a: #536e59;
+  --orb-b: #615884;
+  --orb-c: #8e5f4b;
+  --orb-glow: rgba(154, 142, 198, 0.22);
+
+  --shadow-soft: 0 14px 36px -18px rgba(0, 0, 0, 0.52);
+  --shadow-pill: 0 4px 18px -8px rgba(0, 0, 0, 0.45);
+}
+
+@layer base {
+  html {
+    background-color: var(--bg);
+    color: var(--text);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    scroll-behavior: smooth;
+    scroll-padding-top: 5rem;
+  }
+
+  body {
+    min-height: 100svh;
+    background-color: var(--bg);
+    color: var(--text);
+    overflow-x: clip;
+    transition: background-color 280ms ease, color 280ms ease;
+  }
+
+  ::selection {
+    background: var(--lavender-soft);
+    color: var(--text);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--sage);
+    outline-offset: 3px;
+    border-radius: 10px;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+  font-optical-sizing: auto;
+}
+
+.sanctuary-canvas {
+  background:
+    radial-gradient(52rem 36rem at 12% 8%, var(--sage-soft), transparent 68%),
+    radial-gradient(46rem 34rem at 92% 16%, var(--lavender-soft), transparent 66%),
+    radial-gradient(48rem 32rem at 52% 96%, var(--peach-soft), transparent 70%),
+    var(--bg);
+}
+
+@keyframes gentle-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 0.72;
+  }
+  50% {
+    transform: translate3d(0, -6px, 0) scale(1.045);
+    opacity: 0.9;
+  }
+}
+
+@keyframes orb-breathe {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(0, -3px, 0) scale(var(--orb-scale-peak, 1.05));
+  }
+}
+
+@keyframes orb-lobe-a {
+  0%,
+  100% {
+    transform: translate3d(-4%, -3%, 0) rotate(0deg) scale(1);
+  }
+  50% {
+    transform: translate3d(6%, 5%, 0) rotate(14deg) scale(1.08);
+  }
+}
+
+@keyframes orb-lobe-b {
+  0%,
+  100% {
+    transform: translate3d(5%, 4%, 0) rotate(0deg) scale(1.04);
+  }
+  50% {
+    transform: translate3d(-6%, -4%, 0) rotate(-16deg) scale(0.96);
+  }
+}
+
+@keyframes orb-ring-pulse {
+  0%,
+  100% {
+    transform: scale(0.97);
+    opacity: 0.3;
+  }
+  50% {
+    transform: scale(var(--orb-scale-peak, 1.05));
+    opacity: 0.58;
+  }
+}
+
+@keyframes orb-core-pulse {
+  0%,
+  100% {
+    transform: translate(-50%, -50%) scale(1);
+    opacity: 0.48;
+  }
+  50% {
+    transform: translate(-50%, -50%) scale(1.38);
+    opacity: 0.82;
+  }
+}
+
+.orb-halo-drift {
+  animation: gentle-drift var(--orb-halo-dur, 11s) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.orb-breathe {
+  animation: orb-breathe var(--orb-dur, 9s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.orb-lobe-a {
+  animation: orb-lobe-a var(--orb-lobe-dur, 14s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.orb-lobe-b {
+  animation: orb-lobe-b var(--orb-lobe-alt-dur, 16s) ease-in-out infinite;
+  will-change: transform;
+}
+
+.orb-ring-pulse {
+  animation: orb-ring-pulse var(--orb-dur, 9s) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+.orb-core-pulse {
+  animation: orb-core-pulse var(--orb-dur, 9s) ease-in-out infinite;
+  will-change: transform, opacity;
+}
+
+[data-motion="reduced"] .orb-halo-drift,
+[data-motion="reduced"] .orb-breathe,
+[data-motion="reduced"] .orb-lobe-a,
+[data-motion="reduced"] .orb-lobe-b,
+[data-motion="reduced"] .orb-ring-pulse,
+[data-motion="reduced"] .orb-core-pulse,
+[data-motion="reduced"] * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .orb-halo-drift,
+  .orb-breathe,
+  .orb-lobe-a,
+  .orb-lobe-b,
+  .orb-ring-pulse,
+  .orb-core-pulse {
+    animation: none !important;
+  }
+}
+
+.skip-link {
+  position: absolute;
+  left: -9999px;
+  top: 0.75rem;
+  z-index: 60;
+  padding: 0.6rem 1rem;
+  border-radius: 999px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.skip-link:focus {
+  left: 1rem;
+}

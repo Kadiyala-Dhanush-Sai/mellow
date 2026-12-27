@@ -1,0 +1,126 @@
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
+import type {
+  AnimationIntensity,
+  MoodId,
+  SanctuaryFeature,
+  ThemeMode,
+} from '../types/mellow';
+import { usePrefersReducedMotion } from '../hooks/useReducedMotionPref';
+
+interface MellowState {
+  theme: ThemeMode;
+  toggleTheme: () => void;
+  animationIntensity: AnimationIntensity;
+  effectiveMotion: AnimationIntensity;
+  setAnimationIntensity: (mode: AnimationIntensity) => void;
+  selectedMoods: MoodId[];
+  toggleMood: (id: MoodId) => void;
+  clearMoods: () => void;
+  moodSkipped: boolean;
+  skipMoodCheckIn: () => void;
+  resetCheckIn: () => void;
+  activePreview: SanctuaryFeature | null;
+  openFeaturePreview: (feature: SanctuaryFeature) => void;
+  closeFeaturePreview: () => void;
+}
+
+const MellowContext = createContext<MellowState | null>(null);
+
+const THEME_STORAGE_KEY = 'mellow.theme.v1';
+const MOTION_STORAGE_KEY = 'mellow.motion.v1';
+
+function readInitialTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'light';
+  try {
+    const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+    if (saved === 'light' || saved === 'dark') return saved;
+    if (window.matchMedia?.('(prefers-color-scheme: dark)').matches) return 'dark';
+  } catch {
+    // Ignore storage access errors in restricted browsing contexts.
+  }
+  return 'light';
+}
+
+function readInitialMotion(): AnimationIntensity {
+  if (typeof window === 'undefined') return 'gentle';
+  try {
+    const saved = window.localStorage.getItem(MOTION_STORAGE_KEY);
+    if (saved === 'full' || saved === 'gentle' || saved === 'reduced') return saved;
+  } catch {
+    // Ignore storage access errors.
+  }
+  return 'gentle';
+}
+
+export function MellowProvider({ children }: { children: ReactNode }) {
+  const prefersReducedMotion = usePrefersReducedMotion();
+  const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
+  const [animationIntensity, setAnimationIntensityState] =
+    useState<AnimationIntensity>(readInitialMotion);
+  const [selectedMoods, setSelectedMoods] = useState<MoodId[]>([]);
+  const [moodSkipped, setMoodSkipped] = useState(false);
+  const [activePreview, setActivePreview] = useState<SanctuaryFeature | null>(null);
+
+  const effectiveMotion: AnimationIntensity = prefersReducedMotion
+    ? 'reduced'
+    : animationIntensity;
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-theme', theme);
+    try {
+      window.localStorage.setItem(THEME_STORAGE_KEY, theme);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [theme]);
+
+  useEffect(() => {
+    document.documentElement.setAttribute('data-motion', effectiveMotion);
+    try {
+      window.localStorage.setItem(MOTION_STORAGE_KEY, animationIntensity);
+    } catch {
+      // Ignore storage errors.
+    }
+  }, [animationIntensity, effectiveMotion]);
+
+  const value = useMemo<MellowState>(
+    () => ({
+      theme,
+      toggleTheme: () => setTheme((prev) => (prev === 'light' ? 'dark' : 'light')),
+      animationIntensity,
+      effectiveMotion,
+      setAnimationIntensity: setAnimationIntensityState,
+      selectedMoods,
+      toggleMood: (id: MoodId) => {
+        setMoodSkipped(false);
+        setSelectedMoods((prev) =>
+          prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+        );
+      },
+      clearMoods: () => setSelectedMoods([]),
+      moodSkipped,
+      skipMoodCheckIn: () => {
+        setSelectedMoods([]);
+        setMoodSkipped(true);
+      },
+      resetCheckIn: () => {
+        setSelectedMoods([]);
+        setMoodSkipped(false);
+      },
+      activePreview,
+      openFeaturePreview: setActivePreview,
+      closeFeaturePreview: () => setActivePreview(null),
+    }),
+    [theme, animationIntensity, effectiveMotion, selectedMoods, moodSkipped, activePreview],
+  );
+
+  return <MellowContext.Provider value={value}>{children}</MellowContext.Provider>;
+}
+
+export function useMellowStore(): MellowState {
+  const ctx = useContext(MellowContext);
+  if (!ctx) {
+    throw new Error('useMellowStore must be used inside MellowProvider');
+  }
+  return ctx;
+}
