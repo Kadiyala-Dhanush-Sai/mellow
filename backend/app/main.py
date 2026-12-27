@@ -1,33 +1,118 @@
-"""Minimal Phase 1 FastAPI backend skeleton for Mellow.
+"""FastAPI application factory for Mellow Phase 2.
 
-Full conversational AI, layered safety gates, and agentic tools will be implemented in Phases 2–4.
+Security & privacy properties:
+- Zero message content, credentials, prompts, or stack traces in API responses or logs.
+- Safe exception mapping for all domain errors.
+- Dependency injection via `create_app()` for deterministic unit/integration testing.
 """
 
-from fastapi import FastAPI
+from __future__ import annotations
+
+import logging
+
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
-app = FastAPI(
-    title="Mellow API",
-    version="0.1.0",
-    description="Emotion-aware agentic AI wellness prototype — Phase 1 skeleton.",
-)
+from app.agent.graph import build_conversation_graph
+from app.config import Settings, get_settings
+from app.routers import chat, health, sessions
+from app.services.errors import MellowError, RateLimitExceededError
+from app.services.gemini import ChatModelProtocol, GeminiClient
+from app.services.rate_limiter import SlidingWindowRateLimiter
+from app.services.sessions import SessionStore
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["http://localhost:5173", "http://127.0.0.1:5173"],
-    allow_credentials=True,
-    allow_methods=["GET", "POST", "DELETE"],
-    allow_headers=["Content-Type", "Authorization", "X-Session-Token"],
-)
+logger = logging.getLogger("mellow")
 
 
-@app.get("/api/v1/health")
-async def health() -> dict[str, str | bool]:
-    """Non-sensitive liveness endpoint for Phase 1."""
-    return {
-        "status": "ok",
-        "phase": "1",
-        "service": "mellow-backend",
-        "ai_enabled": False,
-        "message": "Phase 1 skeleton running. Conversational AI arrives in Phase 2.",
-    }
+def create_app(
+    *,
+    settings: Settings | None = None,
+    model_override: ChatModelProtocol | None = None,
+) -> FastAPI:
+    """Create and configure the Mellow FastAPI application."""
+    cfg = settings or get_settings()
+
+    app = FastAPI(
+        title=cfg.app_name,
+        version=cfg.app_version,
+        description=(
+            "Mellow Phase 2 — Emotion-aware conversational AI prototype with ephemeral sessions, "
+            "layered safety screening, explicit Demo Mode, and LangGraph workflow."
+        ),
+    )
+
+    session_store = SessionStore(
+        ttl_seconds=cfg.session_ttl_seconds,
+        max_history_messages=cfg.max_history_messages,
+    )
+    rate_limiter = SlidingWindowRateLimiter(limit_per_minute=cfg.rate_limit_per_minute)
+    gemini_client = GeminiClient(cfg, model_override=model_override)
+    conversation_graph = build_conversation_graph(
+        settings=cfg,
+        session_store=session_store,
+        gemini_client=gemini_client,
+    )
+
+    app.state.settings = cfg
+    app.state.session_store = session_store
+    app.state.rate_limiter = rate_limiter
+    app.state.gemini_client = gemini_client
+    app.state.conversation_graph = conversation_graph
+    app.state.allow_live_without_key = model_override is not None
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=cfg.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["GET", "POST", "DELETE"],
+        allow_headers=["Content-Type", "Authorization", "X-Session-Token"],
+    )
+
+    @app.exception_handler(RateLimitExceededError)
+    async def handle_rate_limit(_request: Request, exc: RateLimitExceededError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": exc.code, "message": exc.message},
+            headers={"Retry-After": str(exc.retry_after_seconds)},
+        )
+
+    @app.exception_handler(MellowError)
+    async def handle_mellow_error(_request: Request, exc: MellowError) -> JSONResponse:
+        return JSONResponse(
+            status_code=exc.status_code,
+            content={"code": exc.code, "message": exc.message},
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(_request: Request, _exc: RequestValidationError) -> JSONResponse:
+        # Never echo raw user input back inside validation errors.
+        return JSONResponse(
+            status_code=422,
+            content={
+                "code": "invalid_request",
+                "message": "Request payload did not pass schema validation.",
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(_request: Request, exc: Exception) -> JSONResponse:
+        # Log only the exception class name — never request body or secrets.
+        logger.error("Unhandled server error type=%s", type(exc).__name__)
+        return JSONResponse(
+            status_code=500,
+            content={
+                "code": "internal_error",
+                "message": "An unexpected server error occurred. Please try again.",
+            },
+        )
+
+    app.include_router(health.router)
+    app.include_router(sessions.router)
+    app.include_router(chat.router)
+
+    return app
+
+
+app = create_app()
