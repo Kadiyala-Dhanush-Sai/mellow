@@ -1,4 +1,4 @@
-import { Moon, Sparkles, Sun, BookOpen, MessageCircleHeart, Music2, Shapes, Wind, Home } from 'lucide-react';
+import { Moon, ShieldCheck, Sparkles, Sun, BookOpen, MessageCircleHeart, Music2, Shapes, Wind, Home } from 'lucide-react';
 import { SANCTUARY_FEATURES } from '../../data/phaseFeatures';
 import { useMellowStore } from '../../store/useMellowStore';
 import type { AnimationIntensity, SanctuarySectionId } from '../../types/mellow';
@@ -27,6 +27,7 @@ export function NavBar() {
     effectiveMotion,
     setAnimationIntensity,
     activeView,
+    openView,
     openHome,
     openFeaturePreview,
   } = useMellowStore();
@@ -90,6 +91,20 @@ export function NavBar() {
           </nav>
 
           <div className="flex items-center gap-2">
+            <button
+              type="button"
+              onClick={() => openView('privacy')}
+              className={`inline-flex h-9 w-9 cursor-pointer items-center justify-center rounded-full border transition-colors ${
+                activeView === 'privacy'
+                  ? 'border-[var(--sage)] bg-[var(--sage-soft)] text-[var(--text)]'
+                  : 'border-[var(--border)] bg-[var(--bg-elevated)] text-[var(--text-muted)] hover:border-[var(--border-strong)] hover:text-[var(--text)]'
+              }`}
+              aria-label="Preferences and Privacy Centre"
+              title="Preferences & Privacy Centre"
+            >
+              <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+            </button>
+
             <button
               type="button"
               onClick={handleCycleMotion}

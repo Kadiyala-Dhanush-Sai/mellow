@@ -79,8 +79,8 @@ export const TRUSTED_ACTIVITY_REGISTRY: Record<string, TrustedActivityEntry> = {
   journal_free_write: {
     activityId: 'journal_free_write',
     destination: 'journal',
-    availability: 'coming_phase_6',
-    availabilityLabel: 'Coming in Phase 6',
+    availability: 'available',
+    availabilityLabel: 'Available now',
   },
   creative_sketch_prompt: {
     activityId: 'creative_sketch_prompt',

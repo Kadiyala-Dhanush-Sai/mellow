@@ -3,34 +3,35 @@
 > *"A little space for everything you feel."*
 
 ## Current Phase
-- **Phase 5: Music Sanctuary, Ambient Soundscapes, Calm Space & Seven Non-Competitive Mini-Games** — **Complete** and verified (including mandatory KIRAN helpline removal). Awaiting explicit approval before starting Phase 6.
+- **Phase 6: Private Journal, Personalization, Consent-Gated AI Reflection & Privacy Centre** — **Complete** and verified across automated tests, live Gemini reflection, and 4-viewport browser checks. Awaiting explicit approval before starting Phase 7.
 
 ## Completed Phases
 - **Phase 1 (commit `a04219e`):** Project scaffolding, independent Git repo, design system, Sanctuary Home, GPU-composited `AmbientOrb`, expressive `MoodSelector`.
 - **Phase 2 (commit `475fc68`):** Modular FastAPI backend, ephemeral `secrets.token_urlsafe` sessions, TTL/deletion, rate limiter, LangGraph workflow, layered safety architecture, explicit Demo Mode.
 - **Phase 3 (commit `6f79406`):** Live Gemini (`gemini-3.5-flash-lite`) verification, structured emotional understanding (`uncertain`/`possible`/`user_confirmed`, no numeric scores), Companion UI, typed API client, safety-support UI.
 - **Phase 4 (commit `389881c`):** Live Gemini tool-calling check, fixed activity registry, 11 allowlisted tools, 12-node LangGraph workflow, consent-before-launch UI, optional ephemeral feedback.
-- **Phase 5 (Complete):**
-  - **Mandatory Safety Correction (2026-12-27):** Removed **KIRAN (`1800-599-0019`)** as an independently active helpline following the Government of India's February 2024 merger/phase-out announcement (`https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2006265&lang=2&reg=48`). Retained verified **Tele-MANAS (`14416` / `1-800-891-4416`, `https://telemanas.mohfw.gov.in/`)**, **ERSS (`112`)**, **Women Helpline (`181`)**, and `https://findahelpline.com/`.
-  - **Music Sanctuary & Ambient Soundscapes (`5A`):** Built [MusicSanctuaryView.tsx](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/components/music/MusicSanctuaryView.tsx), curated Telugu/Hindi/English catalogue ([musicCatalogue.ts](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/data/musicCatalogue.ts) — zero invented video IDs, zero copyrighted downloads), and original procedural Web Audio engine ([ambientEngine.ts](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/audio/ambientEngine.ts)) with Rain, Ocean waves, Forest ambience, Gentle instrumental, and White noise, master/layer volumes, fade-in/out, timer, stop-all, and cleanup.
-  - **Calm Space (`5B`):** Built [CalmSpaceView.tsx](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/components/calm/CalmSpaceView.tsx) with Guided breathing (natural pace, no breath-holding, reduced-motion option), 5–4–3–2–1 Grounding, Gentle visual drift, Gentle muscle release (with skip/pain note), and Quiet reflection timer (optional gentle chime).
-  - **Play Space (`5C`):** Built [PlaySpaceView.tsx](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/components/play/PlaySpaceView.tsx) with all 7 genuinely functional, non-competitive mini-games: Bubble popping, Colour matching (accessible symbols), Memory cards, Free drawing canvas (undo/redo/local PNG export), Virtual garden (zero plant death/streaks), Simple sliding puzzle (guaranteed solvable), and Symmetrical pattern maker (local PNG export).
-  - **Lazy-Loaded Integration (`5D`):** Code-split Music (`13.03 kB`), Calm (`14.21 kB`), Play (`25.20 kB`), and Ambient engine (`5.71 kB`) via `React.lazy` + `Suspense`. Kept `CompanionView` mounted via CSS `hidden` so conversations stay intact when visiting activities. Updated backend & frontend registries so implemented activities are marked `available` and Journal remains `coming_phase_6`.
-  - **Audio Licensing Doc:** Added [AUDIO_AND_LICENSES.md](file:///home/harry/Documents/AI%20&ML/Mellow/docs/AUDIO_AND_LICENSES.md).
+- **Phase 5 (commit `0fab827`):** Removed KIRAN helpline (PIB PRID=2006265), retained verified Tele-MANAS (`14416` / `1-800-891-4416`), built Music Sanctuary + procedural Web Audio ambient mixer, Calm Space (5 tabs), Play Space (all 7 non-competitive mini-games), lazy-loaded routes, and audio attribution doc.
+- **Phase 6 (Complete):**
+  - **Phase 5 Regression Polish:** Relabelled YouTube links honestly as **Discovery link (YouTube)**; added real game-mechanics tests (bubble popping + virtual garden planting) alongside solvable puzzle invariant.
+  - **Local-First Private Journal:** Built [journalDb.ts](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/storage/journalDb.ts) (versioned IndexedDB, zero server DB), [journalPrompts.ts](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/data/journalPrompts.ts) (8 categories across EN/TE/Roman TE), and [JournalView.tsx](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/components/journal/JournalView.tsx) (shared-device warning, temporary unsaved writing, create/edit/delete/search/export, destructive confirmations, XSS-safe rendering).
+  - **Consent-Gated AI Reflection:** Added `POST /api/v1/journal/reflect` ([journal.py](file:///home/harry/Documents/AI%20&ML/Mellow/backend/app/routers/journal.py)) enforcing `explicit_consent: true`, selected-text-only transmission, layered safety + output validation, explicit Live AI / Demo Mode separation, zero server persistence (`stored_on_server: false`), and zero logging.
+  - **Personalization & Privacy Centre:** Built [preferences.ts](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/storage/preferences.ts) and [PrivacyAndPrefsView.tsx](file:///home/harry/Documents/AI%20&ML/Mellow/frontend/src/components/settings/PrivacyAndPrefsView.tsx) (language, animation intensity, volume, support style, sound toggle, reset, export, delete journal, delete all Mellow browser-local data).
+  - **Registry Integration:** Marked `journal_free_write` as `available` in both backend and frontend trusted registries.
+  - **Documentation:** Added [PRIVACY_AND_DATA.md](file:///home/harry/Documents/AI%20&ML/Mellow/docs/PRIVACY_AND_DATA.md) and updated [API.md](file:///home/harry/Documents/AI%20&ML/Mellow/docs/API.md).
 
-## Verification Results (Phase 5)
-- **Backend tests (`pytest -v`):** **43/43 passed** (5.57s) — including explicit `test_kiran_removed_and_tele_manas_retained`.
+## Verification Results (Phase 6)
+- **Live Gemini journal reflection (`gemini-3.5-flash-lite`):** **PASS** (`200 OK`, `is_demo: false`, `stored_on_server: false`, `safety_route: standard`).
+- **Backend tests (`pytest -v`):** **48/48 passed** (7.00s).
 - **Backend lint (`ruff check .`):** All checks passed.
-- **Frontend tests (`vitest run`):** **12/12 passed** across 4 test files (11.17s).
+- **Frontend tests (`vitest run`):** **14/14 passed** across 5 files (16.78s).
 - **TypeScript (`tsc --noEmit`):** 0 errors.
-- **Production build (`npm run build`):** Passed in 5.31s with lazy chunks (`ambientEngine` 5.71 kB, `MusicSanctuaryView` 13.03 kB, `CalmSpaceView` 14.21 kB, `PlaySpaceView` 25.20 kB, main bundle 352.13 kB).
-- **Browser verification (`http://localhost:5173`):** Zero JS console errors, zero horizontal overflow across `1440×900`, `1366×768`, `768×1024`, and `390×844`. Verified all 5 ambient layers + zero autoplay, Telugu/Hindi/English filtering, Calm Space 5 tabs + breathing toggle, all 7 mini-games, and dark mode crisis card showing Tele-MANAS (`14416`) & ERSS (`112`) with **no KIRAN / `1800-599-0019`**.
+- **Production build (`npm run build`):** Passed in 7.13s with lazy chunks (`journalDb` 2.08 kB, `ambientEngine` 5.71 kB, `PrivacyAndPrefsView` 10.78 kB, `MusicSanctuaryView` 13.07 kB, `CalmSpaceView` 14.21 kB, `JournalView` 23.33 kB, `PlaySpaceView` 24.86 kB, main bundle 354.24 kB).
+- **Browser verification (`http://localhost:5173`):** Zero console errors, zero horizontal overflow across `1440×900`, `1366×768`, `768×1024`, and `390×844`. Verified shared-device notice, EN/TE/Roman TE guided prompts, local save/browse/clear, consent-gated AI reflection (button disabled until checkbox ticked), and Preferences & Privacy Centre.
 
 ## Pending Tasks
-- [ ] **Phase 6:** Private journal (browser-local by default, shared-device privacy warning, consent-gated AI reflection), personalization, full server+client deletion.
 - [ ] **Phase 7:** Comprehensive safety evaluation across EN/TE/Roman TE, spelling variations, indirect distress & mixed-language cases, documentation, final regression sweep.
 
-## Known Limitations (Phase 5)
-- Curated music entries link externally to legitimate YouTube search results rather than inline third-party embeds, avoiding invented video IDs, broken embeds, and third-party tracking inside Mellow.
-- Ambient soundscapes are procedurally generated via Web Audio API; audio starts only after explicit user interaction.
-- Private journaling remains an honest `Coming in Phase 6` preview dialog.
+## Known Limitations (Phase 6)
+- Browser-local IndexedDB storage is unencrypted and accessible to anyone sharing the unlocked browser profile.
+- Mellow cannot delete excerpts previously transmitted to external AI providers (Live AI mode).
+- `MELLOW_DEMO_MODE=true` remains the default unless the user explicitly switches to `Live AI`.

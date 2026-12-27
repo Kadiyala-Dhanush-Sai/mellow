@@ -198,3 +198,25 @@ Records optional explicit user feedback ephemerally inside the current session (
 | `suggest_gentle_movement` | `has_limitation`, `reason` | `ActivityRecommendation \| None` | Seated stretch guidance; returns `None` if user reports limitation |
 | `trusted_person_support` | `reason` | `ActivityRecommendation` | Human support suggestion (`auto_contact: false`) |
 | `collect_activity_feedback` | `activity_id`, `feedback` | `dict` | **User-only** feedback tool; blocked from autonomous LLM calls |
+
+---
+
+## Phase 6 Consent-Gated Journal Reflection
+
+### `POST /api/v1/journal/reflect`
+Accepts **only** user-selected journal text with explicit per-request consent (`explicit_consent: true`). Never attaches other entries or conversation history, and never persists requests or responses on the server (`stored_on_server: false`).
+
+**Headers:** `X-Session-Token: <session_token>`
+
+**Request:**
+```json
+{
+  "session_id": "mly_...",
+  "selected_text": "Fictional calm evening walk.",
+  "explicit_consent": true,
+  "mode": "demo",
+  "language": "en"
+}
+```
+
+**Errors:** `400 consent_required`, `401 session_unauthorized` / `session_expired`, `409 session_mode_mismatch`, `422 invalid_request` / `message_too_long`, `429 rate_limit_exceeded`, `502 provider_unavailable`, `503 provider_rate_limited`.

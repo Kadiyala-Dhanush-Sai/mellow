@@ -69,7 +69,7 @@ def test_activity_registry_endpoint_and_unknown_activity_rejection() -> None:
     items = reg.json()
     assert any(a["activity_id"] == "breath_4_6_slow" for a in items)
     assert any(a["availability"] == "available" for a in items)
-    assert any(a["availability"] == "coming_phase_6" for a in items)
+    assert all(a["availability"] in ("available", "guidance_only") for a in items)
 
     sid, headers = _start_session(client)
     bad_dec = client.post(
@@ -200,7 +200,7 @@ def test_phase_5_available_and_phase_6_journal_status() -> None:
         headers=headers,
         json={"session_id": sid, "message": "I want some journaling prompts to reflect."},
     ).json()
-    assert any(a["availability"] == "coming_phase_6" for a in journal["suggested_actions"])
+    assert any(a["availability"] == "available" for a in journal["suggested_actions"])
 
 
 def test_gentle_movement_respects_physical_limitation() -> None:

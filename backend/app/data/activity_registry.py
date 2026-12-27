@@ -159,14 +159,14 @@ ACTIVITY_REGISTRY: dict[str, ActivityDefinition] = {
     "journal_free_write": ActivityDefinition(
         activity_id="journal_free_write",
         category="journaling",
-        title="Private free-write prompts",
+        title="Private free-write journal",
         description=(
-            "Browser-local reflection prompts without AI access unless you consent. "
-            "Full private journal arrives in Phase 6."
+            "Browser-local notebook with guided EN/TE/Roman TE prompts and optional "
+            "consent-gated reflection."
         ),
         duration_minutes=5,
         default_parameters={"prompt_style": "gentle", "local_only": True},
-        availability="coming_phase_6",
+        availability="available",
         required_consent=True,
         destination="journal",
         is_entertainment=False,

@@ -135,8 +135,8 @@ export const SANCTUARY_FEATURES: SanctuaryFeature[] = [
     title: 'Private journal',
     shortLabel: 'Journal',
     description: 'Free writing, optional prompts, mood check-ins, and consent-based reflection.',
-    phaseLabel: 'Coming in Phase 6',
-    available: false,
+    phaseLabel: 'Available now',
+    available: true,
     tone: 'sage',
     plannedHighlights: [
       'Browser-local by default with clear shared-device privacy guidance.',

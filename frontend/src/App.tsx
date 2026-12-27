@@ -14,6 +14,8 @@ import { CompanionView } from './components/companion/CompanionView';
 const MusicSanctuaryView = lazy(() => import('./components/music/MusicSanctuaryView'));
 const CalmSpaceView = lazy(() => import('./components/calm/CalmSpaceView'));
 const PlaySpaceView = lazy(() => import('./components/play/PlaySpaceView'));
+const JournalView = lazy(() => import('./components/journal/JournalView'));
+const PrivacyAndPrefsView = lazy(() => import('./components/settings/PrivacyAndPrefsView'));
 
 function ViewLoadingFallback() {
   return (
@@ -140,6 +142,22 @@ function SanctuaryHome() {
           <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
             <Suspense fallback={<ViewLoadingFallback />}>
               <PlaySpaceView />
+            </Suspense>
+          </main>
+        )}
+
+        {activeView === 'journal' && (
+          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <JournalView />
+            </Suspense>
+          </main>
+        )}
+
+        {activeView === 'privacy' && (
+          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <PrivacyAndPrefsView />
             </Suspense>
           </main>
         )}

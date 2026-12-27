@@ -335,3 +335,43 @@ class ErrorResponse(BaseModel):
 
     code: str
     message: str
+
+
+class JournalReflectionRequest(BaseModel):
+    """Consent-gated reflection request containing ONLY user-selected text."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str = Field(..., min_length=8, max_length=128)
+    selected_text: str = Field(..., min_length=1, max_length=4000)
+    explicit_consent: bool = Field(
+        ...,
+        description="Must be explicitly true for this specific reflection request.",
+    )
+    mode: SessionMode | None = None
+    language: LanguagePreference = "auto"
+
+    @field_validator("selected_text")
+    @classmethod
+    def reject_blank_selected_text(cls, value: str) -> str:
+        if not value.strip():
+            raise ValueError("selected_text must not be blank")
+        return value.strip()
+
+
+class JournalReflectionResponse(BaseModel):
+    """Ephemeral, non-persisted reflection response (never rewrites original entry)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    reflection: str
+    reflection_questions: list[str] = Field(default_factory=list, max_length=3)
+    mode: SessionMode
+    is_demo: bool
+    model_used: str | None = None
+    language: LanguagePreference
+    safety_route: SafetyRoute
+    safety: SafetyStatus
+    disclaimer: str
+    stored_on_server: Literal[False] = False
+

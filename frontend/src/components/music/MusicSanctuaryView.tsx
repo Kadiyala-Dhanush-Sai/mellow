@@ -319,7 +319,7 @@ export default function MusicSanctuaryView() {
               Curated Telugu, Hindi &amp; English listening
             </h2>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Links open YouTube in a new tab only when you click — third-party privacy policies apply there.
+              Music discovery links open YouTube search results in a new tab only when you click — third-party privacy policies apply there.
             </p>
           </div>
           <div className="flex flex-wrap gap-1.5">
@@ -382,7 +382,7 @@ export default function MusicSanctuaryView() {
                 rel="noopener noreferrer"
                 className="mt-3 inline-flex w-fit items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-soft)] px-3 py-1.5 text-xs font-medium text-[var(--text)] no-underline hover:border-[var(--peach)]"
               >
-                <span>Open on YouTube</span>
+                <span>Discovery link (YouTube)</span>
                 <ExternalLink className="h-3 w-3" aria-hidden="true" />
               </a>
             </div>

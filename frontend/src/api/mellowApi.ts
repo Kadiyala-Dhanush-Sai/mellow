@@ -210,6 +210,55 @@ export function submitActivityFeedback(
   );
 }
 
+export interface JournalReflectionResponse {
+  reflection: string;
+  reflection_questions: string[];
+  mode: SessionMode;
+  is_demo: boolean;
+  model_used: string | null;
+  language: LanguagePreference;
+  safety_route: string;
+  safety: {
+    risk_level: string;
+    action: string;
+    support_resources: Array<{
+      name: string;
+      contact: string;
+      availability: string;
+      region: string;
+      description: string;
+      source_type: 'government_official' | 'verified_directory';
+    }>;
+  };
+  disclaimer: string;
+  stored_on_server: false;
+}
+
+export function reflectOnJournal(
+  params: {
+    sessionId: string;
+    sessionToken: string;
+    selectedText: string;
+    explicitConsent: boolean;
+    mode: SessionMode;
+    language: LanguagePreference;
+  },
+  signal?: AbortSignal,
+): Promise<JournalReflectionResponse> {
+  return requestJson<JournalReflectionResponse>('/api/v1/journal/reflect', {
+    method: 'POST',
+    signal,
+    headers: { 'X-Session-Token': params.sessionToken },
+    body: JSON.stringify({
+      session_id: params.sessionId,
+      selected_text: params.selectedText,
+      explicit_consent: params.explicitConsent,
+      mode: params.mode,
+      language: params.language,
+    }),
+  });
+}
+
 export function deleteSession(
   params: {
     sessionId: string;

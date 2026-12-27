@@ -128,7 +128,7 @@ export function MellowProvider({ children }: { children: ReactNode }) {
       },
       activePreview,
       openFeaturePreview: (feature: SanctuaryFeature) => {
-        if (feature.available && (feature.id === 'companion' || feature.id === 'music' || feature.id === 'calm' || feature.id === 'games')) {
+        if (feature.available && (feature.id === 'companion' || feature.id === 'music' || feature.id === 'calm' || feature.id === 'games' || feature.id === 'journal')) {
           setActivePreview(null);
           setActiveView(feature.id);
           return;

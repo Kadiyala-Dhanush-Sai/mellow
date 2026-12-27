@@ -29,7 +29,7 @@ describe('Phase 5 Sanctuary Spaces', () => {
     expect(CURATED_MUSIC_CATALOGUE.every((t) => t.externalUrl.startsWith('https://www.youtube.com/'))).toBe(true);
     expect(TRUSTED_ACTIVITY_REGISTRY.music_calm_ambience.availability).toBe('available');
     expect(TRUSTED_ACTIVITY_REGISTRY.game_bubble_pop.availability).toBe('available');
-    expect(TRUSTED_ACTIVITY_REGISTRY.journal_free_write.availability).toBe('coming_phase_6');
+    expect(TRUSTED_ACTIVITY_REGISTRY.journal_free_write.availability).toBe('available');
   });
 
   it('renders Music Sanctuary filters and ambient mixer controls with zero autoplay', async () => {
@@ -61,7 +61,7 @@ describe('Phase 5 Sanctuary Spaces', () => {
     expect(screen.getByText('3:00')).toBeInTheDocument();
   });
 
-  it('renders all seven non-competitive mini-games and generates solvable puzzles', async () => {
+  it('renders all seven non-competitive mini-games, verifies mechanics, and generates solvable puzzles', async () => {
     for (let i = 0; i < 10; i += 1) {
       expect(isSolvable3x3(generateSolvableBoard(3, 24))).toBe(true);
     }
@@ -85,5 +85,16 @@ describe('Phase 5 Sanctuary Spaces', () => {
       await user.click(screen.getByRole('tab', { name: label }));
       expect(screen.getByRole('heading', { name: label })).toBeInTheDocument();
     }
+
+    // Verify bubble-popping mechanic works (not just opening tab)
+    await user.click(screen.getByRole('tab', { name: 'Bubble popping' }));
+    const beforeBubbles = screen.getAllByRole('button', { name: 'Pop soft bubble' }).length;
+    await user.click(screen.getAllByRole('button', { name: 'Pop soft bubble' })[0]);
+    expect(screen.getAllByRole('button', { name: 'Pop soft bubble' }).length).toBe(beforeBubbles - 1);
+
+    // Verify virtual garden planting mechanic works
+    await user.click(screen.getByRole('tab', { name: 'Virtual garden' }));
+    await user.click(screen.getByRole('button', { name: 'Empty plot 1' }));
+    expect(screen.getByRole('button', { name: /Plot 1: Sprout/i })).toBeInTheDocument();
   });
 });

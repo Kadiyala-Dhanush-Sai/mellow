@@ -134,7 +134,7 @@ export function ActivityRecommendationList({
                     disabled={disabled}
                     onClick={() => {
                       onAccept(rec.activity_id);
-                      if (isLaunchableSpace && (entry.destination === 'music' || entry.destination === 'calm' || entry.destination === 'games')) {
+                      if (isLaunchableSpace && (entry.destination === 'music' || entry.destination === 'calm' || entry.destination === 'games' || entry.destination === 'journal')) {
                         openView(entry.destination);
                       } else {
                         setExpandedId(rec.activity_id);

@@ -2,7 +2,7 @@ export type ThemeMode = 'light' | 'dark';
 
 export type AnimationIntensity = 'full' | 'gentle' | 'reduced';
 
-export type AppView = 'home' | 'companion' | 'music' | 'calm' | 'games';
+export type AppView = 'home' | 'companion' | 'music' | 'calm' | 'games' | 'journal' | 'privacy';
 
 export type MoodId =
   | 'happy'

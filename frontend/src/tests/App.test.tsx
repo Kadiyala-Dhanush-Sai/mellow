@@ -1,4 +1,4 @@
-import { render, screen, waitForElementToBeRemoved, within } from '@testing-library/react';
+import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 import App from '../App';
@@ -67,7 +67,7 @@ describe('Mellow Phase 1 Home Experience', () => {
     expect(nextTheme).not.toBe(initialTheme);
   });
 
-  it('opens an honest phase preview dialog for unfinished features', async () => {
+  it('opens Private journal view when selected from Spaces inside Mellow', async () => {
     const user = userEvent.setup();
     render(<App />);
 
@@ -77,11 +77,8 @@ describe('Mellow Phase 1 Home Experience', () => {
     await user.click(
       within(exploreSection).getByRole('button', { name: /^Private journal/i }),
     );
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getAllByText(/Coming in Phase 6/i).length).toBeGreaterThan(0);
-
-    await user.click(screen.getByRole('button', { name: /return to home/i }));
-    await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(
+      await screen.findByRole('heading', { name: /private journal/i }),
+    ).toBeInTheDocument();
   });
 });
