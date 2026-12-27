@@ -7,10 +7,11 @@ import { PhasePreviewSheet } from './components/layout/PhasePreviewSheet';
 import { AmbientOrb } from './components/home/AmbientOrb';
 import { MoodSelector } from './components/home/MoodSelector';
 import { QuickAccessStrip } from './components/home/QuickAccessStrip';
+import { CompanionView } from './components/companion/CompanionView';
 
 function SanctuaryHome() {
   const greeting = useGreeting();
-  const { effectiveMotion } = useMellowStore();
+  const { effectiveMotion, activeView } = useMellowStore();
   const shouldAnimate = effectiveMotion !== 'reduced';
 
   return (
@@ -51,36 +52,42 @@ function SanctuaryHome() {
 
         <NavBar />
 
-        <main
-          id="main-content"
-          className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 scroll-mt-20 flex-col items-center px-4 pt-5 pb-4 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8"
-        >
-          <motion.section
-            initial={shouldAnimate ? { opacity: 0, y: 10 } : false}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ duration: 0.4, ease: 'easeOut' }}
-            className="flex flex-col items-center text-center"
+        {activeView === 'companion' ? (
+          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+            <CompanionView />
+          </main>
+        ) : (
+          <main
+            id="main-content"
+            className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 scroll-mt-20 flex-col items-center px-4 pt-5 pb-4 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8"
           >
-            <p className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]/90 px-3 py-1 text-xs font-medium text-[var(--text-subtle)]">
-              A little space for everything you feel.
-            </p>
+            <motion.section
+              initial={shouldAnimate ? { opacity: 0, y: 10 } : false}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.4, ease: 'easeOut' }}
+              className="flex flex-col items-center text-center"
+            >
+              <p className="inline-flex items-center rounded-full border border-[var(--border)] bg-[var(--bg-elevated)]/90 px-3 py-1 text-xs font-medium text-[var(--text-subtle)]">
+                A little space for everything you feel.
+              </p>
 
-            <h1 className="font-display mt-3 text-3xl font-normal tracking-tight text-[var(--text)] sm:text-[2.65rem] lg:text-[2.95rem]">
-              {greeting.salutation}
-            </h1>
-            <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)] sm:text-[0.95rem]">
-              {greeting.subtitle}
-            </p>
+              <h1 className="font-display mt-3 text-3xl font-normal tracking-tight text-[var(--text)] sm:text-[2.65rem] lg:text-[2.95rem]">
+                {greeting.salutation}
+              </h1>
+              <p className="mt-2 max-w-md text-sm leading-relaxed text-[var(--text-muted)] sm:text-[0.95rem]">
+                {greeting.subtitle}
+              </p>
 
-            <div className="my-4 sm:my-5">
-              <AmbientOrb />
-            </div>
-          </motion.section>
+              <div className="my-4 sm:my-5">
+                <AmbientOrb />
+              </div>
+            </motion.section>
 
-          <MoodSelector />
+            <MoodSelector />
 
-          <QuickAccessStrip />
-        </main>
+            <QuickAccessStrip />
+          </main>
+        )}
 
         <AiDisclosureFooter />
 

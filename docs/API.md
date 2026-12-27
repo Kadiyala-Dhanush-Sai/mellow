@@ -1,4 +1,4 @@
-# Mellow API Documentation (Phase 2)
+# Mellow API Documentation (Phase 3)
 
 > Development prototype for fictional scenarios and consenting adult testers — not a therapist, diagnosis, or medical service.
 
@@ -124,3 +124,37 @@ Authenticate session ownership and wipe the session and its ephemeral conversati
 - **ERSS Emergency** (`112`) — All-in-one national emergency response.
 - **Women Helpline (WHL)** (`181`) — 24/7 toll-free crisis support for women (included for abuse disclosures).
 - **International directory:** `https://findahelpline.com/`
+
+---
+
+## Phase 3 Structured Emotional Understanding
+
+### `POST /api/v1/sessions` (extended)
+Accepts optional `initial_moods: string[]` from the Sanctuary Home check-in. These are stored immediately as `user_confirmed` (explicit user input).
+
+### `POST /api/v1/sessions/{session_id}/emotions`
+Explicitly confirm, dismiss, or correct emotion hypotheses. **Only this endpoint (and initial Home selections) can create `user_confirmed` emotion states.**
+
+**Headers:** `X-Session-Token: <session_token>`
+
+**Request:**
+```json
+{
+  "confirmed_emotions": ["Stressed"],
+  "dismissed_emotions": ["Tired"],
+  "corrected_emotions": [],
+  "possible_trigger": "upcoming exam",
+  "support_intent": "listen"
+}
+```
+
+### `POST /api/v1/chat` (extended response fields)
+In addition to Phase 2 fields (`session_id`, `reply`, `mode`, `is_demo`, `model_used`, `language`, `safety`, `history_length`, `disclaimer`, `created_at`), Phase 3 returns:
+- `message`: string (mirrors `reply`)
+- `possible_emotions`: `[{ label, certainty: "uncertain" | "possible" | "user_confirmed" }]` (never numeric scores; model can only emit `uncertain` or `possible`)
+- `emotional_intensity`: `"unknown" | "light" | "moderate" | "strong"`
+- `possible_trigger`: `string | null`
+- `needs_confirmation`: `boolean` (suppressed if already confirmed, dismissed, or asked)
+- `conversation_strategy`: `"listen" | "clarify" | "gentle_advice" | "distraction" | "human_support" | "safety_support"`
+- `suggested_actions`: `string[]` (informational only; empty on safety routes)
+- `safety_route`: `"standard" | "supportive_caution" | "safety_escalation" | "injection_refusal" | "output_replaced"`

@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import type {
   AnimationIntensity,
+  AppView,
   MoodId,
   SanctuaryFeature,
   ThemeMode,
@@ -13,6 +14,9 @@ interface MellowState {
   animationIntensity: AnimationIntensity;
   effectiveMotion: AnimationIntensity;
   setAnimationIntensity: (mode: AnimationIntensity) => void;
+  activeView: AppView;
+  openHome: () => void;
+  openCompanion: () => void;
   selectedMoods: MoodId[];
   toggleMood: (id: MoodId) => void;
   clearMoods: () => void;
@@ -57,6 +61,7 @@ export function MellowProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<ThemeMode>(readInitialTheme);
   const [animationIntensity, setAnimationIntensityState] =
     useState<AnimationIntensity>(readInitialMotion);
+  const [activeView, setActiveView] = useState<AppView>('home');
   const [selectedMoods, setSelectedMoods] = useState<MoodId[]>([]);
   const [moodSkipped, setMoodSkipped] = useState(false);
   const [activePreview, setActivePreview] = useState<SanctuaryFeature | null>(null);
@@ -90,6 +95,15 @@ export function MellowProvider({ children }: { children: ReactNode }) {
       animationIntensity,
       effectiveMotion,
       setAnimationIntensity: setAnimationIntensityState,
+      activeView,
+      openHome: () => {
+        setActivePreview(null);
+        setActiveView('home');
+      },
+      openCompanion: () => {
+        setActivePreview(null);
+        setActiveView('companion');
+      },
       selectedMoods,
       toggleMood: (id: MoodId) => {
         setMoodSkipped(false);
@@ -108,10 +122,17 @@ export function MellowProvider({ children }: { children: ReactNode }) {
         setMoodSkipped(false);
       },
       activePreview,
-      openFeaturePreview: setActivePreview,
+      openFeaturePreview: (feature: SanctuaryFeature) => {
+        if (feature.id === 'companion' && feature.available) {
+          setActivePreview(null);
+          setActiveView('companion');
+          return;
+        }
+        setActivePreview(feature);
+      },
       closeFeaturePreview: () => setActivePreview(null),
     }),
-    [theme, animationIntensity, effectiveMotion, selectedMoods, moodSkipped, activePreview],
+    [theme, animationIntensity, effectiveMotion, activeView, selectedMoods, moodSkipped, activePreview],
   );
 
   return <MellowContext.Provider value={value}>{children}</MellowContext.Provider>;

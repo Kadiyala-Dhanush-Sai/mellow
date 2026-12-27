@@ -79,8 +79,8 @@ export const SANCTUARY_FEATURES: SanctuaryFeature[] = [
     title: 'Companion',
     shortLabel: 'Talk',
     description: 'An emotion-aware space for English, Telugu, and Roman Telugu conversations.',
-    phaseLabel: 'Coming in Phase 2–3',
-    available: false,
+    phaseLabel: 'Available now',
+    available: true,
     tone: 'lavender',
     plannedHighlights: [
       'One thoughtful question at a time — listening before advising.',

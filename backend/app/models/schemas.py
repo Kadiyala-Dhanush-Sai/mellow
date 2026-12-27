@@ -1,4 +1,4 @@
-"""Strict Pydantic v2 request, response, and safety schemas for Mellow Phase 2."""
+"""Strict Pydantic v2 request, response, structured emotion, and safety schemas for Mellow Phase 3."""
 
 from __future__ import annotations
 
@@ -13,6 +13,26 @@ SupportIntent = Literal["listen", "advice", "distraction", "unsure"]
 RiskLevel = Literal["none", "low", "moderate", "high", "critical"]
 SafetyAction = Literal["allow", "supportive_caution", "escalate_support", "safe_fallback"]
 SafetySource = Literal["deterministic", "contextual", "output_validator", "combined", "fail_closed"]
+
+# Phase 3 structured emotional understanding literals (NO numeric confidence scores)
+EmotionCertainty = Literal["uncertain", "possible", "user_confirmed"]
+ModelEmotionCertainty = Literal["uncertain", "possible"]
+EmotionalIntensity = Literal["unknown", "light", "moderate", "strong"]
+ConversationStrategy = Literal[
+    "listen",
+    "clarify",
+    "gentle_advice",
+    "distraction",
+    "human_support",
+    "safety_support",
+]
+SafetyRoute = Literal[
+    "standard",
+    "supportive_caution",
+    "safety_escalation",
+    "injection_refusal",
+    "output_replaced",
+]
 
 
 class SupportResource(BaseModel):
@@ -41,6 +61,42 @@ class SafetyStatus(BaseModel):
     support_resources: list[SupportResource] = Field(default_factory=list)
 
 
+class EmotionHypothesis(BaseModel):
+    """Qualitative emotion label with explicit certainty (never numeric scores)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(..., min_length=1, max_length=48)
+    certainty: EmotionCertainty
+
+
+class ModelEmotionHypothesis(BaseModel):
+    """Model-facing emotion hypothesis: strictly forbids `user_confirmed`."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    label: str = Field(..., min_length=1, max_length=48)
+    certainty: ModelEmotionCertainty = "possible"
+
+
+class ModelEmotionOutput(BaseModel):
+    """Schema requested from Gemini via provider-supported structured output.
+
+    Note: The model can ONLY emit `uncertain` or `possible` certainties.
+    Only explicit user confirmation can create `user_confirmed` states.
+    """
+
+    model_config = ConfigDict(extra="ignore")
+
+    message: str = Field(..., min_length=1, max_length=3000)
+    possible_emotions: list[ModelEmotionHypothesis] = Field(default_factory=list, max_length=4)
+    emotional_intensity: EmotionalIntensity = "unknown"
+    possible_trigger: str | None = Field(default=None, max_length=160)
+    needs_confirmation: bool = False
+    conversation_strategy: ConversationStrategy = "listen"
+    suggested_actions: list[str] = Field(default_factory=list, max_length=3)
+
+
 class CreateSessionRequest(BaseModel):
     """Request to create an isolated ephemeral session."""
 
@@ -60,6 +116,11 @@ class CreateSessionRequest(BaseModel):
         max_length=8,
         description="ISO region code for support resources (defaults to IN).",
     )
+    initial_moods: list[str] = Field(
+        default_factory=list,
+        max_length=10,
+        description="Optional user-selected moods from the Home check-in (stored as user_confirmed).",
+    )
 
     @field_validator("region")
     @classmethod
@@ -67,6 +128,16 @@ class CreateSessionRequest(BaseModel):
         cleaned = value.strip().upper()
         if not cleaned.isalpha():
             raise ValueError("region must contain only letters")
+        return cleaned
+
+    @field_validator("initial_moods")
+    @classmethod
+    def clean_initial_moods(cls, value: list[str]) -> list[str]:
+        cleaned: list[str] = []
+        for item in value:
+            label = item.strip()[:48]
+            if label and label.lower() not in {c.lower() for c in cleaned}:
+                cleaned.append(label)
         return cleaned
 
 
@@ -81,6 +152,7 @@ class CreateSessionResponse(BaseModel):
     is_demo: bool
     language: LanguagePreference
     region: str
+    initial_emotions: list[EmotionHypothesis] = Field(default_factory=list)
     expires_at: datetime
     notice: str
 
@@ -92,6 +164,30 @@ class DeleteSessionResponse(BaseModel):
 
     session_id: str
     deleted: bool
+    message: str
+
+
+class EmotionConfirmationRequest(BaseModel):
+    """Explicit user confirmation, correction, or dismissal of emotion hypotheses."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    confirmed_emotions: list[str] = Field(default_factory=list, max_length=10)
+    dismissed_emotions: list[str] = Field(default_factory=list, max_length=10)
+    corrected_emotions: list[str] = Field(default_factory=list, max_length=10)
+    possible_trigger: str | None = Field(default=None, max_length=160)
+    support_intent: SupportIntent | None = None
+
+
+class EmotionConfirmationResponse(BaseModel):
+    """Updated ephemeral emotional context after explicit user action."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    active_emotions: list[EmotionHypothesis]
+    possible_trigger: str | None = None
+    support_intent: SupportIntent | None = None
     message: str
 
 
@@ -124,16 +220,24 @@ class ChatRequest(BaseModel):
 
 
 class ChatResponse(BaseModel):
-    """Validated conversational API response."""
+    """Validated conversational API response with structured emotional context."""
 
     model_config = ConfigDict(extra="forbid")
 
     session_id: str
+    message: str
     reply: str
     mode: SessionMode
     is_demo: bool
     model_used: str | None = None
     language: LanguagePreference
+    possible_emotions: list[EmotionHypothesis] = Field(default_factory=list)
+    emotional_intensity: EmotionalIntensity = "unknown"
+    possible_trigger: str | None = None
+    needs_confirmation: bool = False
+    conversation_strategy: ConversationStrategy = "listen"
+    suggested_actions: list[str] = Field(default_factory=list)
+    safety_route: SafetyRoute = "standard"
     safety: SafetyStatus
     history_length: int
     disclaimer: str

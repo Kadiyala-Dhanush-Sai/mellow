@@ -1,4 +1,4 @@
-"""Ephemeral, isolated in-memory session manager and conversation memory.
+"""Ephemeral, isolated in-memory session manager, conversation memory, and emotional context.
 
 Security properties:
 - Cryptographically secure session IDs and tokens via `secrets.token_urlsafe`.
@@ -18,7 +18,7 @@ import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from app.models.schemas import LanguagePreference, SessionMode
+from app.models.schemas import EmotionHypothesis, LanguagePreference, SessionMode, SupportIntent
 from app.services.errors import (
     SessionExpiredError,
     SessionModeMismatchError,
@@ -42,7 +42,7 @@ class ConversationTurn:
 
 @dataclass
 class SessionRecord:
-    """In-memory session record."""
+    """In-memory session record including user-controlled emotional context."""
 
     session_id: str
     token_hash: str
@@ -52,6 +52,11 @@ class SessionRecord:
     created_at: datetime
     expires_at: datetime
     history: list[ConversationTurn] = field(default_factory=list)
+    active_emotions: dict[str, EmotionHypothesis] = field(default_factory=dict)
+    dismissed_emotions: set[str] = field(default_factory=set)
+    asked_confirmations: set[str] = field(default_factory=set)
+    possible_trigger: str | None = None
+    support_intent: SupportIntent | None = None
 
 
 @dataclass(frozen=True)
@@ -63,6 +68,11 @@ class SessionSnapshot:
     language: LanguagePreference
     region: str
     history: tuple[ConversationTurn, ...]
+    active_emotions: tuple[EmotionHypothesis, ...]
+    dismissed_emotions: frozenset[str]
+    asked_confirmations: frozenset[str]
+    possible_trigger: str | None
+    support_intent: SupportIntent | None
     expires_at: datetime
 
 
@@ -85,17 +95,45 @@ class SessionStore:
             del self._sessions[sid]
             self._expired_ids.add(sid)
 
+    def _verify_record_locked(
+        self,
+        *,
+        session_id: str,
+        token: str | None,
+        now: datetime,
+        expected_mode: SessionMode | None = None,
+    ) -> SessionRecord:
+        if not token or not token.strip():
+            raise SessionUnauthorizedError()
+        self._prune_expired_locked(now)
+        record = self._sessions.get(session_id)
+        if record is None:
+            if session_id in self._expired_ids:
+                raise SessionExpiredError()
+            raise SessionNotFoundError()
+        if not hmac.compare_digest(record.token_hash, _hash_token(token.strip())):
+            raise SessionUnauthorizedError()
+        if expected_mode is not None and record.mode != expected_mode:
+            raise SessionModeMismatchError()
+        return record
+
     def create_session(
         self,
         *,
         mode: SessionMode,
         language: LanguagePreference = "auto",
         region: str = "IN",
+        initial_moods: list[str] | None = None,
     ) -> tuple[SessionRecord, str]:
         """Create a new isolated session and return (record, plaintext_token)."""
         now = self._utcnow()
         session_id = f"mly_{secrets.token_urlsafe(18)}"
         token = secrets.token_urlsafe(32)
+        active: dict[str, EmotionHypothesis] = {}
+        for label in initial_moods or []:
+            key = label.strip().lower()
+            if key:
+                active[key] = EmotionHypothesis(label=label.strip(), certainty="user_confirmed")
         record = SessionRecord(
             session_id=session_id,
             token_hash=_hash_token(token),
@@ -104,6 +142,7 @@ class SessionStore:
             region=region,
             created_at=now,
             expires_at=now + timedelta(seconds=self._ttl_seconds),
+            active_emotions=active,
         )
         with self._lock:
             self._prune_expired_locked(now)
@@ -118,32 +157,25 @@ class SessionStore:
         expected_mode: SessionMode | None = None,
     ) -> SessionSnapshot:
         """Validate ownership, expiry, and optional mode match, returning a snapshot."""
-        if not token or not token.strip():
-            raise SessionUnauthorizedError()
-
         now = self._utcnow()
-        candidate_hash = _hash_token(token.strip())
-
         with self._lock:
-            self._prune_expired_locked(now)
-            record = self._sessions.get(session_id)
-            if record is None:
-                if session_id in self._expired_ids:
-                    raise SessionExpiredError()
-                raise SessionNotFoundError()
-
-            if not hmac.compare_digest(record.token_hash, candidate_hash):
-                raise SessionUnauthorizedError()
-
-            if expected_mode is not None and record.mode != expected_mode:
-                raise SessionModeMismatchError()
-
+            record = self._verify_record_locked(
+                session_id=session_id,
+                token=token,
+                now=now,
+                expected_mode=expected_mode,
+            )
             return SessionSnapshot(
                 session_id=record.session_id,
                 mode=record.mode,
                 language=record.language,
                 region=record.region,
                 history=tuple(record.history),
+                active_emotions=tuple(record.active_emotions.values()),
+                dismissed_emotions=frozenset(record.dismissed_emotions),
+                asked_confirmations=frozenset(record.asked_confirmations),
+                possible_trigger=record.possible_trigger,
+                support_intent=record.support_intent,
                 expires_at=record.expires_at,
             )
 
@@ -154,8 +186,11 @@ class SessionStore:
         user_message: str,
         assistant_reply: str,
         language: LanguagePreference | None = None,
+        support_intent: SupportIntent | None = None,
+        asked_labels: list[str] | None = None,
+        possible_trigger: str | None = None,
     ) -> int:
-        """Append user and assistant turns, keeping history bounded."""
+        """Append user/assistant turns and update lightweight ephemeral metadata."""
         now = self._utcnow()
         with self._lock:
             self._prune_expired_locked(now)
@@ -167,6 +202,14 @@ class SessionStore:
 
             if language is not None and language != "auto":
                 record.language = language
+            if support_intent is not None:
+                record.support_intent = support_intent
+            if possible_trigger:
+                record.possible_trigger = possible_trigger.strip()[:160]
+            for label in asked_labels or []:
+                norm = label.strip().lower()
+                if norm:
+                    record.asked_confirmations.add(norm)
 
             record.history.append(
                 ConversationTurn(role="user", content=user_message, timestamp=now)
@@ -179,26 +222,88 @@ class SessionStore:
 
             return len(record.history)
 
+    def update_emotional_context(
+        self,
+        *,
+        session_id: str,
+        token: str | None,
+        confirmed_emotions: list[str],
+        dismissed_emotions: list[str],
+        corrected_emotions: list[str],
+        possible_trigger: str | None = None,
+        support_intent: SupportIntent | None = None,
+    ) -> SessionSnapshot:
+        """Apply explicit user confirmation, correction, or dismissal of emotions."""
+        now = self._utcnow()
+        with self._lock:
+            record = self._verify_record_locked(
+                session_id=session_id,
+                token=token,
+                now=now,
+            )
+            for label in dismissed_emotions:
+                key = label.strip().lower()
+                if key:
+                    record.active_emotions.pop(key, None)
+                    record.dismissed_emotions.add(key)
+                    record.asked_confirmations.add(key)
+
+            for label in confirmed_emotions:
+                clean = label.strip()[:48]
+                key = clean.lower()
+                if key:
+                    record.active_emotions[key] = EmotionHypothesis(
+                        label=clean, certainty="user_confirmed"
+                    )
+                    record.dismissed_emotions.discard(key)
+                    record.asked_confirmations.add(key)
+
+            if corrected_emotions:
+                # Replace active set with the user's explicit correction
+                record.active_emotions.clear()
+                for label in corrected_emotions:
+                    clean = label.strip()[:48]
+                    key = clean.lower()
+                    if key:
+                        record.active_emotions[key] = EmotionHypothesis(
+                            label=clean, certainty="user_confirmed"
+                        )
+                        record.dismissed_emotions.discard(key)
+                        record.asked_confirmations.add(key)
+
+            if possible_trigger is not None:
+                cleaned_trigger = possible_trigger.strip()[:160]
+                record.possible_trigger = cleaned_trigger or None
+            if support_intent is not None:
+                record.support_intent = support_intent
+
+            return SessionSnapshot(
+                session_id=record.session_id,
+                mode=record.mode,
+                language=record.language,
+                region=record.region,
+                history=tuple(record.history),
+                active_emotions=tuple(record.active_emotions.values()),
+                dismissed_emotions=frozenset(record.dismissed_emotions),
+                asked_confirmations=frozenset(record.asked_confirmations),
+                possible_trigger=record.possible_trigger,
+                support_intent=record.support_intent,
+                expires_at=record.expires_at,
+            )
+
     def delete_session(self, *, session_id: str, token: str | None) -> bool:
         """Authenticate and permanently remove a session and its memory."""
-        if not token or not token.strip():
-            raise SessionUnauthorizedError()
-
         now = self._utcnow()
-        candidate_hash = _hash_token(token.strip())
-
         with self._lock:
-            self._prune_expired_locked(now)
-            record = self._sessions.get(session_id)
-            if record is None:
-                if session_id in self._expired_ids:
-                    raise SessionExpiredError()
-                raise SessionNotFoundError()
-
-            if not hmac.compare_digest(record.token_hash, candidate_hash):
-                raise SessionUnauthorizedError()
-
+            record = self._verify_record_locked(
+                session_id=session_id,
+                token=token,
+                now=now,
+            )
             record.history.clear()
+            record.active_emotions.clear()
+            record.dismissed_emotions.clear()
+            record.asked_confirmations.clear()
             del self._sessions[session_id]
             return True
 

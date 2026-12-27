@@ -26,6 +26,8 @@ export function NavBar() {
     animationIntensity,
     effectiveMotion,
     setAnimationIntensity,
+    activeView,
+    openHome,
     openFeaturePreview,
   } = useMellowStore();
 
@@ -40,6 +42,10 @@ export function NavBar() {
         <div className="mx-auto flex h-16 max-w-6xl items-center justify-between px-4 sm:px-6 lg:px-8">
           <a
             href="#top"
+            onClick={(e) => {
+              e.preventDefault();
+              openHome();
+            }}
             className="flex items-center gap-2.5 text-[var(--text)] no-underline"
             aria-label="Mellow home"
           >
@@ -62,17 +68,25 @@ export function NavBar() {
             aria-label="Primary navigation"
             className="hidden items-center gap-1 md:flex"
           >
-            {SANCTUARY_FEATURES.map((feature) => (
-              <button
-                key={feature.id}
-                type="button"
-                onClick={() => openFeaturePreview(feature)}
-                className="cursor-pointer rounded-full px-3 py-1.5 text-sm font-medium text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-soft)] hover:text-[var(--text)]"
-                title={`${feature.title} — ${feature.phaseLabel}`}
-              >
-                {feature.shortLabel}
-              </button>
-            ))}
+            {SANCTUARY_FEATURES.map((feature) => {
+              const isActive = feature.id === 'companion' && activeView === 'companion';
+              return (
+                <button
+                  key={feature.id}
+                  type="button"
+                  onClick={() => openFeaturePreview(feature)}
+                  aria-current={isActive ? 'page' : undefined}
+                  className={`cursor-pointer rounded-full px-3 py-1.5 text-sm font-medium transition-colors ${
+                    isActive
+                      ? 'bg-[var(--lavender-soft)] text-[var(--text)]'
+                      : 'text-[var(--text-muted)] hover:bg-[var(--bg-soft)] hover:text-[var(--text)]'
+                  }`}
+                  title={`${feature.title} — ${feature.phaseLabel}`}
+                >
+                  {feature.shortLabel}
+                </button>
+              );
+            })}
           </nav>
 
           <div className="flex items-center gap-2">
@@ -112,21 +126,29 @@ export function NavBar() {
         className="fixed right-3 bottom-3 left-3 z-30 flex items-center justify-around rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)]/95 px-2 py-2 backdrop-blur-md md:hidden"
         style={{ boxShadow: 'var(--shadow-soft)' }}
       >
-        <a
-          href="#top"
-          className="flex flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 text-[var(--text)]"
+        <button
+          type="button"
+          onClick={openHome}
+          aria-current={activeView === 'home' ? 'page' : undefined}
+          className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-xl px-2.5 py-1 ${
+            activeView === 'home' ? 'text-[var(--text)]' : 'text-[var(--text-subtle)]'
+          }`}
         >
           <Home className="h-4 w-4" aria-hidden="true" />
           <span className="text-[10px] font-medium">Home</span>
-        </a>
+        </button>
         {SANCTUARY_FEATURES.map((feature) => {
           const Icon = DOCK_ICONS[feature.id];
+          const isActive = feature.id === 'companion' && activeView === 'companion';
           return (
             <button
               key={feature.id}
               type="button"
               onClick={() => openFeaturePreview(feature)}
-              className="flex cursor-pointer flex-col items-center gap-0.5 rounded-xl px-2 py-1 text-[var(--text-subtle)] transition-colors hover:text-[var(--text)]"
+              aria-current={isActive ? 'page' : undefined}
+              className={`flex cursor-pointer flex-col items-center gap-0.5 rounded-xl px-2 py-1 transition-colors hover:text-[var(--text)] ${
+                isActive ? 'text-[var(--text)]' : 'text-[var(--text-subtle)]'
+              }`}
               aria-label={`${feature.title} (${feature.phaseLabel})`}
             >
               <Icon className="h-4 w-4" aria-hidden="true" />

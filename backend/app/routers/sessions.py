@@ -1,4 +1,4 @@
-"""Session lifecycle router: create and delete isolated ephemeral sessions."""
+"""Session lifecycle router: create, update emotional context, and delete ephemeral sessions."""
 
 from __future__ import annotations
 
@@ -9,6 +9,8 @@ from app.models.schemas import (
     CreateSessionRequest,
     CreateSessionResponse,
     DeleteSessionResponse,
+    EmotionConfirmationRequest,
+    EmotionConfirmationResponse,
     ErrorResponse,
     SessionMode,
 )
@@ -68,6 +70,7 @@ async def create_session(
         mode=mode,
         language=payload.language,
         region=payload.region,
+        initial_moods=payload.initial_moods,
     )
     is_demo = record.mode == "demo"
     notice = (
@@ -82,8 +85,46 @@ async def create_session(
         is_demo=is_demo,
         language=record.language,
         region=record.region,
+        initial_emotions=list(record.active_emotions.values()),
         expires_at=record.expires_at,
         notice=notice,
+    )
+
+
+@router.post(
+    "/{session_id}/emotions",
+    response_model=EmotionConfirmationResponse,
+    responses={
+        401: {"model": ErrorResponse},
+        404: {"model": ErrorResponse},
+    },
+    summary="Explicitly confirm, correct, or dismiss emotion hypotheses",
+)
+async def update_emotions(
+    session_id: str,
+    payload: EmotionConfirmationRequest,
+    request: Request,
+    x_session_token: str | None = Header(default=None, alias="X-Session-Token"),
+    authorization: str | None = Header(default=None, alias="Authorization"),
+) -> EmotionConfirmationResponse:
+    """Only explicit user actions here can produce `user_confirmed` emotion states."""
+    store: SessionStore = request.app.state.session_store
+    token = extract_session_token(x_session_token, authorization)
+    snapshot = store.update_emotional_context(
+        session_id=session_id,
+        token=token,
+        confirmed_emotions=payload.confirmed_emotions,
+        dismissed_emotions=payload.dismissed_emotions,
+        corrected_emotions=payload.corrected_emotions,
+        possible_trigger=payload.possible_trigger,
+        support_intent=payload.support_intent,
+    )
+    return EmotionConfirmationResponse(
+        session_id=snapshot.session_id,
+        active_emotions=list(snapshot.active_emotions),
+        possible_trigger=snapshot.possible_trigger,
+        support_intent=snapshot.support_intent,
+        message="Updated your emotional context for this session.",
     )
 
 

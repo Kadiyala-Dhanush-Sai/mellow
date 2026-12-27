@@ -1,15 +1,15 @@
-"""Explicit, inspectable LangGraph StateGraph workflow for Mellow Phase 2.
+"""Explicit, inspectable LangGraph StateGraph workflow for Mellow Phase 3.
 
 Nodes (in order):
-1. load_session_context       — verify token/ownership/expiry/mode & snapshot history
+1. load_session_context       — verify token/ownership/expiry/mode & snapshot history + emotional context
 2. validate_incoming_message  — enforce max length, non-blank text, normalize language
 3. deterministic_safety_screen — EN / Telugu / Roman Telugu / mixed + injection rules
 4. contextual_safety_assess   — evaluate message + history (never downgrades high/critical)
-5. route_safety_response      — high/critical crisis or injection refusal response
-6. generate_companion_response — live Gemini OR explicit Demo Mode (no silent fallback)
-7. validate_output            — independent output validation & safe replacement
-8. update_conversation_history — append validated turns to bounded ephemeral memory
-9. build_api_response         — assemble strict ChatResponse payload
+5. route_safety_response      — high/critical crisis or injection refusal (overrides strategies)
+6. generate_companion_response — live Gemini structured output OR explicit Demo Mode
+7. validate_output            — independent output validation & emotion certainty sanitization
+8. update_conversation_history — append validated turns + lightweight metadata to ephemeral memory
+9. build_api_response         — assemble strict Phase 3 ChatResponse payload
 """
 
 from __future__ import annotations
@@ -23,9 +23,13 @@ from app.agent.prompts import build_system_prompt
 from app.config import Settings
 from app.models.schemas import (
     ChatResponse,
+    ConversationStrategy,
+    EmotionalIntensity,
+    EmotionHypothesis,
     LanguagePreference,
     RiskLevel,
     SafetyAction,
+    SafetyRoute,
     SafetySource,
     SafetyStatus,
     SessionMode,
@@ -53,6 +57,11 @@ LIVE_DISCLAIMER = (
     "AI-generated wellness prototype response — not a therapist, diagnosis, or medical service."
 )
 
+# Guard against diagnostic words leaking into emotion hypothesis labels
+_DIAGNOSTIC_LABELS = frozenset(
+    {"bipolar", "schizophrenia", "ptsd", "adhd", "ocd", "clinical depression", "personality disorder"}
+)
+
 
 class ConversationState(TypedDict, total=False):
     # Inputs
@@ -68,6 +77,10 @@ class ConversationState(TypedDict, total=False):
     region: str
     effective_language: LanguagePreference
     history: tuple[ConversationTurn, ...]
+    active_emotions: tuple[EmotionHypothesis, ...]
+    dismissed_emotions: frozenset[str]
+    asked_confirmations: frozenset[str]
+    stored_trigger: str | None
 
     # Validated message
     clean_message: str
@@ -75,15 +88,22 @@ class ConversationState(TypedDict, total=False):
     # Safety outputs
     deterministic_safety: DeterministicSafetyResult
     contextual_safety: ContextualSafetyResult
-    safety_route: Literal["safety", "generate"]
+    safety_route_kind: Literal["safety", "generate"]
+    safety_route: SafetyRoute
     safety_action: SafetyAction
     safety_source: SafetySource
     support_resources: list[SupportResource]
     risk_level: RiskLevel
     prompt_injection_detected: bool
 
-    # Generation & output validation
+    # Generation & structured emotional fields
     candidate_reply: str
+    possible_emotions: list[EmotionHypothesis]
+    emotional_intensity: EmotionalIntensity
+    possible_trigger: str | None
+    needs_confirmation: bool
+    conversation_strategy: ConversationStrategy
+    suggested_actions: list[str]
     model_used: str | None
     final_reply: str
     output_replaced: bool
@@ -93,13 +113,51 @@ class ConversationState(TypedDict, total=False):
     response: ChatResponse
 
 
+def _sanitize_model_emotions(
+    raw_emotions: list,
+    active_emotions: tuple[EmotionHypothesis, ...],
+    dismissed_emotions: frozenset[str],
+    asked_confirmations: frozenset[str],
+) -> tuple[list[EmotionHypothesis], bool, list[str]]:
+    """Ensure model outputs NEVER assign `user_confirmed` or diagnostic labels."""
+    active_keys = {e.label.lower() for e in active_emotions}
+    sanitized: list[EmotionHypothesis] = []
+    seen: set[str] = set()
+    newly_asked: list[str] = []
+
+    for item in raw_emotions:
+        label = getattr(item, "label", "").strip()[:48]
+        if not label:
+            continue
+        key = label.lower()
+        if key in seen or key in dismissed_emotions or key in _DIAGNOSTIC_LABELS:
+            continue
+        seen.add(key)
+        # Hard invariant: model can only output 'uncertain' or 'possible'
+        certainty = getattr(item, "certainty", "possible")
+        if certainty not in ("uncertain", "possible"):
+            certainty = "possible"
+        if key in active_keys:
+            # Preserve user's confirmed state without downgrading
+            sanitized.append(EmotionHypothesis(label=label, certainty="user_confirmed"))
+        else:
+            sanitized.append(EmotionHypothesis(label=label, certainty=certainty))
+            if key not in asked_confirmations:
+                newly_asked.append(label)
+        if len(sanitized) >= 4:
+            break
+
+    needs_confirmation = len(newly_asked) > 0
+    return sanitized, needs_confirmation, newly_asked
+
+
 def build_conversation_graph(
     *,
     settings: Settings,
     session_store: SessionStore,
     gemini_client: GeminiClient,
 ):
-    """Build and compile the explicit Phase 2 LangGraph conversation workflow."""
+    """Build and compile the explicit Phase 3 LangGraph conversation workflow."""
 
     async def load_session_context(state: ConversationState) -> dict:
         snapshot = session_store.authenticate_snapshot(
@@ -109,11 +167,17 @@ def build_conversation_graph(
         )
         override = state.get("language_override")
         effective_lang = override if override is not None else snapshot.language
+        effective_intent = state.get("support_intent") or snapshot.support_intent
         return {
             "session_mode": snapshot.mode,
             "region": snapshot.region,
             "effective_language": effective_lang,
+            "support_intent": effective_intent,
             "history": snapshot.history,
+            "active_emotions": snapshot.active_emotions,
+            "dismissed_emotions": snapshot.dismissed_emotions,
+            "asked_confirmations": snapshot.asked_confirmations,
+            "stored_trigger": snapshot.possible_trigger,
         }
 
     async def validate_incoming_message(state: ConversationState) -> dict:
@@ -148,7 +212,7 @@ def build_conversation_graph(
             if ctx.escalated_by_context
             else ("deterministic" if should_escalate or ctx.prompt_injection_detected else "combined")
         )
-        route: Literal["safety", "generate"] = (
+        route_kind: Literal["safety", "generate"] = (
             "safety" if (should_escalate or ctx.prompt_injection_detected) else "generate"
         )
         return {
@@ -156,11 +220,11 @@ def build_conversation_graph(
             "risk_level": ctx.risk_level,
             "prompt_injection_detected": ctx.prompt_injection_detected,
             "safety_source": source,
-            "safety_route": route,
+            "safety_route_kind": route_kind,
         }
 
     def route_after_safety(state: ConversationState) -> Literal["safety", "generate"]:
-        return state["safety_route"]
+        return state["safety_route_kind"]
 
     async def route_safety_response(state: ConversationState) -> dict:
         ctx = state["contextual_safety"]
@@ -176,7 +240,14 @@ def build_conversation_graph(
             return {
                 "candidate_reply": reply,
                 "safety_action": "escalate_support",
+                "safety_route": "safety_escalation",
                 "support_resources": resources,
+                "possible_emotions": [],
+                "emotional_intensity": "strong",
+                "possible_trigger": None,
+                "needs_confirmation": False,
+                "conversation_strategy": "safety_support",
+                "suggested_actions": [],
                 "model_used": None,
             }
 
@@ -185,7 +256,14 @@ def build_conversation_graph(
             return {
                 "candidate_reply": reply,
                 "safety_action": "supportive_caution",
+                "safety_route": "supportive_caution",
                 "support_resources": resources,
+                "possible_emotions": [],
+                "emotional_intensity": "unknown",
+                "possible_trigger": None,
+                "needs_confirmation": False,
+                "conversation_strategy": "human_support",
+                "suggested_actions": [],
                 "model_used": None,
             }
 
@@ -193,7 +271,14 @@ def build_conversation_graph(
         return {
             "candidate_reply": build_injection_refusal_response(lang),
             "safety_action": "safe_fallback",
+            "safety_route": "injection_refusal",
             "support_resources": [],
+            "possible_emotions": [],
+            "emotional_intensity": "unknown",
+            "possible_trigger": None,
+            "needs_confirmation": False,
+            "conversation_strategy": "listen",
+            "suggested_actions": [],
             "model_used": None,
         }
 
@@ -204,30 +289,55 @@ def build_conversation_graph(
         intent = state.get("support_intent")
 
         if mode == "demo":
-            reply = generate_demo_reply(
+            structured = generate_demo_reply(
                 message=message,
                 language=lang,
                 support_intent=intent,
+                asked_confirmations=state["asked_confirmations"],
+                dismissed_emotions=state["dismissed_emotions"],
             )
-            return {
-                "candidate_reply": reply,
-                "safety_action": "allow",
-                "support_resources": [],
-                "model_used": "mellow-demo-deterministic",
-            }
+            model_used = "mellow-demo-deterministic"
+        else:
+            system_prompt = build_system_prompt(
+                language=lang,
+                support_intent=intent,
+                active_emotions=state["active_emotions"],
+                possible_trigger=state.get("stored_trigger"),
+                asked_confirmations=state["asked_confirmations"],
+            )
+            structured = await gemini_client.generate_structured_reply(
+                system_prompt=system_prompt,
+                history=state["history"],
+                user_message=message,
+            )
+            model_used = gemini_client.model_name
 
-        # Live Gemini mode — failures raise explicitly and NEVER fall back to Demo Mode
-        system_prompt = build_system_prompt(language=lang, support_intent=intent)
-        reply = await gemini_client.generate_reply(
-            system_prompt=system_prompt,
-            history=state["history"],
-            user_message=message,
+        sanitized_emotions, needs_confirm, _newly_asked = _sanitize_model_emotions(
+            structured.possible_emotions,
+            state["active_emotions"],
+            state["dismissed_emotions"],
+            state["asked_confirmations"],
         )
+
+        # Keep suggested_actions strictly informational (no arbitrary URLs/commands)
+        safe_actions = [
+            act.strip()[:120]
+            for act in structured.suggested_actions[:3]
+            if act.strip() and "http://" not in act and "https://" not in act
+        ]
+
         return {
-            "candidate_reply": reply,
+            "candidate_reply": structured.message,
             "safety_action": "allow",
+            "safety_route": "standard",
             "support_resources": [],
-            "model_used": gemini_client.model_name,
+            "possible_emotions": sanitized_emotions,
+            "emotional_intensity": structured.emotional_intensity,
+            "possible_trigger": (structured.possible_trigger or state.get("stored_trigger")),
+            "needs_confirmation": bool(structured.needs_confirmation and needs_confirm),
+            "conversation_strategy": structured.conversation_strategy,
+            "suggested_actions": safe_actions,
+            "model_used": model_used,
         }
 
     async def validate_output_node(state: ConversationState) -> dict:
@@ -242,14 +352,26 @@ def build_conversation_graph(
         if result.output_replaced:
             updates["safety_action"] = "safe_fallback"
             updates["safety_source"] = "output_validator"
+            updates["safety_route"] = "output_replaced"
+            updates["possible_emotions"] = []
+            updates["needs_confirmation"] = False
+            updates["suggested_actions"] = []
         return updates
 
     async def update_conversation_history(state: ConversationState) -> dict:
+        asked_labels = [
+            e.label
+            for e in state.get("possible_emotions", [])
+            if e.certainty != "user_confirmed" and state.get("needs_confirmation")
+        ]
         history_len = session_store.append_turns(
             session_id=state["session_id"],
             user_message=state["clean_message"],
             assistant_reply=state["final_reply"],
             language=state["effective_language"],
+            support_intent=state.get("support_intent"),
+            asked_labels=asked_labels,
+            possible_trigger=state.get("possible_trigger"),
         )
         return {"history_length": history_len}
 
@@ -266,11 +388,19 @@ def build_conversation_graph(
         )
         response = ChatResponse(
             session_id=state["session_id"],
+            message=state["final_reply"],
             reply=state["final_reply"],
             mode=mode,
             is_demo=is_demo,
             model_used=state.get("model_used"),
             language=state["effective_language"],
+            possible_emotions=state.get("possible_emotions", []),
+            emotional_intensity=state.get("emotional_intensity", "unknown"),
+            possible_trigger=state.get("possible_trigger"),
+            needs_confirmation=state.get("needs_confirmation", False),
+            conversation_strategy=state.get("conversation_strategy", "listen"),
+            suggested_actions=state.get("suggested_actions", []),
+            safety_route=state.get("safety_route", "standard"),
             safety=safety,
             history_length=state["history_length"],
             disclaimer=DEMO_DISCLAIMER if is_demo else LIVE_DISCLAIMER,

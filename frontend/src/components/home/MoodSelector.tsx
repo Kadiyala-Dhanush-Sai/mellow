@@ -6,6 +6,7 @@ import {
   Compass,
   Flame,
   HelpCircle,
+  MessageCircleHeart,
   Moon,
   RotateCcw,
   Sun,
@@ -67,6 +68,7 @@ export function MoodSelector() {
     moodSkipped,
     skipMoodCheckIn,
     resetCheckIn,
+    openCompanion,
     effectiveMotion,
   } = useMellowStore();
 
@@ -196,9 +198,19 @@ export function MoodSelector() {
               session and can be changed anytime.
             </p>
             <p className="mt-1.5 text-xs text-[var(--text-subtle)]">
-              You don&apos;t have to fix or force a different mood here. The
-              emotion-aware Companion arrives in Phase 2–3.
+              You don&apos;t have to fix or force a different mood here. Shared moods are
+              treated only as your own check-in — never a medical assessment.
             </p>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={openCompanion}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--text)] px-4 py-2 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90"
+              >
+                <MessageCircleHeart className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Let&apos;s talk</span>
+              </button>
+            </div>
           </motion.div>
         )}
 
@@ -214,8 +226,20 @@ export function MoodSelector() {
             className="mx-auto mt-4 max-w-lg rounded-2xl border border-[var(--border)] bg-[var(--bg-elevated)] px-5 py-3.5 text-sm text-[var(--text-muted)]"
             style={{ boxShadow: 'var(--shadow-soft)' }}
           >
-            Skipped for now — that is completely welcome. You are free to just
-            sit here quietly or explore what is coming next below.
+            <p>
+              Skipped for now — that is completely welcome. You are free to just
+              sit here quietly or start a conversation anytime.
+            </p>
+            <div className="mt-3">
+              <button
+                type="button"
+                onClick={openCompanion}
+                className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-[var(--border-strong)] bg-[var(--bg-soft)] px-4 py-1.5 text-xs font-medium text-[var(--text)] transition-colors hover:border-[var(--sage)]"
+              >
+                <MessageCircleHeart className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>Open Companion</span>
+              </button>
+            </div>
           </motion.div>
         )}
       </AnimatePresence>

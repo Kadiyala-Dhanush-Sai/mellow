@@ -1,0 +1,171 @@
+import type {
+  ChatResponse,
+  CreateSessionResponse,
+  EmotionConfirmationResponse,
+  HealthResponse,
+  LanguagePreference,
+  SessionMode,
+  SupportIntent,
+} from '../types/mellow';
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '');
+
+export class MellowApiError extends Error {
+  readonly code: string;
+  readonly status: number;
+
+  constructor(code: string, message: string, status: number) {
+    super(message);
+    this.name = 'MellowApiError';
+    this.code = code;
+    this.status = status;
+  }
+}
+
+async function requestJson<T>(
+  path: string,
+  options: RequestInit = {},
+): Promise<T> {
+  let response: Response;
+  try {
+    response = await fetch(`${API_BASE}${path}`, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        ...(options.headers ?? {}),
+      },
+    });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === 'AbortError') {
+      throw err;
+    }
+    throw new MellowApiError(
+      'network_error',
+      'Unable to reach the Mellow server right now. Check that the backend is running and try again.',
+      0,
+    );
+  }
+
+  let data: unknown = null;
+  try {
+    data = await response.json();
+  } catch {
+    // Non-JSON response fallback
+  }
+
+  if (!response.ok) {
+    const errObj =
+      data && typeof data === 'object'
+        ? (data as { code?: string; message?: string })
+        : {};
+    throw new MellowApiError(
+      errObj.code ?? 'request_failed',
+      errObj.message ?? 'The request could not be completed. Please try again.',
+      response.status,
+    );
+  }
+
+  return data as T;
+}
+
+export function fetchHealth(signal?: AbortSignal): Promise<HealthResponse> {
+  return requestJson<HealthResponse>('/api/v1/health', { method: 'GET', signal });
+}
+
+export function createSession(
+  params: {
+    mode: SessionMode;
+    language: LanguagePreference;
+    region?: string;
+    initialMoods?: string[];
+  },
+  signal?: AbortSignal,
+): Promise<CreateSessionResponse> {
+  return requestJson<CreateSessionResponse>('/api/v1/sessions', {
+    method: 'POST',
+    signal,
+    body: JSON.stringify({
+      mode: params.mode,
+      language: params.language,
+      region: params.region ?? 'IN',
+      initial_moods: params.initialMoods ?? [],
+    }),
+  });
+}
+
+export function sendChatMessage(
+  params: {
+    sessionId: string;
+    sessionToken: string;
+    message: string;
+    mode: SessionMode;
+    language?: LanguagePreference;
+    supportIntent?: SupportIntent;
+  },
+  signal?: AbortSignal,
+): Promise<ChatResponse> {
+  return requestJson<ChatResponse>('/api/v1/chat', {
+    method: 'POST',
+    signal,
+    headers: {
+      'X-Session-Token': params.sessionToken,
+    },
+    body: JSON.stringify({
+      session_id: params.sessionId,
+      message: params.message,
+      mode: params.mode,
+      language: params.language,
+      support_intent: params.supportIntent,
+    }),
+  });
+}
+
+export function updateSessionEmotions(
+  params: {
+    sessionId: string;
+    sessionToken: string;
+    confirmedEmotions?: string[];
+    dismissedEmotions?: string[];
+    correctedEmotions?: string[];
+    possibleTrigger?: string | null;
+    supportIntent?: SupportIntent;
+  },
+  signal?: AbortSignal,
+): Promise<EmotionConfirmationResponse> {
+  return requestJson<EmotionConfirmationResponse>(
+    `/api/v1/sessions/${encodeURIComponent(params.sessionId)}/emotions`,
+    {
+      method: 'POST',
+      signal,
+      headers: {
+        'X-Session-Token': params.sessionToken,
+      },
+      body: JSON.stringify({
+        confirmed_emotions: params.confirmedEmotions ?? [],
+        dismissed_emotions: params.dismissedEmotions ?? [],
+        corrected_emotions: params.correctedEmotions ?? [],
+        possible_trigger: params.possibleTrigger ?? null,
+        support_intent: params.supportIntent,
+      }),
+    },
+  );
+}
+
+export function deleteSession(
+  params: {
+    sessionId: string;
+    sessionToken: string;
+  },
+  signal?: AbortSignal,
+): Promise<{ session_id: string; deleted: boolean; message: string }> {
+  return requestJson<{ session_id: string; deleted: boolean; message: string }>(
+    `/api/v1/sessions/${encodeURIComponent(params.sessionId)}`,
+    {
+      method: 'DELETE',
+      signal,
+      headers: {
+        'X-Session-Token': params.sessionToken,
+      },
+    },
+  );
+}
