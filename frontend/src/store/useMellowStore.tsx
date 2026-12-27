@@ -15,6 +15,7 @@ interface MellowState {
   effectiveMotion: AnimationIntensity;
   setAnimationIntensity: (mode: AnimationIntensity) => void;
   activeView: AppView;
+  openView: (view: AppView) => void;
   openHome: () => void;
   openCompanion: () => void;
   selectedMoods: MoodId[];
@@ -96,6 +97,10 @@ export function MellowProvider({ children }: { children: ReactNode }) {
       effectiveMotion,
       setAnimationIntensity: setAnimationIntensityState,
       activeView,
+      openView: (view: AppView) => {
+        setActivePreview(null);
+        setActiveView(view);
+      },
       openHome: () => {
         setActivePreview(null);
         setActiveView('home');
@@ -123,9 +128,9 @@ export function MellowProvider({ children }: { children: ReactNode }) {
       },
       activePreview,
       openFeaturePreview: (feature: SanctuaryFeature) => {
-        if (feature.id === 'companion' && feature.available) {
+        if (feature.available && (feature.id === 'companion' || feature.id === 'music' || feature.id === 'calm' || feature.id === 'games')) {
           setActivePreview(null);
-          setActiveView('companion');
+          setActiveView(feature.id);
           return;
         }
         setActivePreview(feature);

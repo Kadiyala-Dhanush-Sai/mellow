@@ -22,8 +22,8 @@ class Settings(BaseSettings):
     )
 
     app_name: str = "Mellow API"
-    app_version: str = "0.4.0"
-    app_phase: str = "4"
+    app_version: str = "0.5.0"
+    app_phase: str = "5"
 
     # Gemini provider configuration (never exposed to frontend)
     gemini_api_key: str = Field(default="", repr=False)

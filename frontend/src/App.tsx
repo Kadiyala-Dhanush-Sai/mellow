@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { motion, MotionConfig } from 'framer-motion';
 import { MellowProvider, useMellowStore } from './store/useMellowStore';
 import { useGreeting } from './hooks/useGreeting';
@@ -9,10 +10,30 @@ import { MoodSelector } from './components/home/MoodSelector';
 import { QuickAccessStrip } from './components/home/QuickAccessStrip';
 import { CompanionView } from './components/companion/CompanionView';
 
+// Lazy-loaded Phase 5 spaces for fast initial load on low-powered hardware
+const MusicSanctuaryView = lazy(() => import('./components/music/MusicSanctuaryView'));
+const CalmSpaceView = lazy(() => import('./components/calm/CalmSpaceView'));
+const PlaySpaceView = lazy(() => import('./components/play/PlaySpaceView'));
+
+function ViewLoadingFallback() {
+  return (
+    <div className="mx-auto flex w-full max-w-4xl flex-1 items-center justify-center px-4 py-16 text-sm text-[var(--text-muted)]">
+      Opening space…
+    </div>
+  );
+}
+
 function SanctuaryHome() {
   const greeting = useGreeting();
   const { effectiveMotion, activeView } = useMellowStore();
   const shouldAnimate = effectiveMotion !== 'reduced';
+  const [companionMounted, setCompanionMounted] = useState(false);
+
+  useEffect(() => {
+    if (activeView === 'companion') {
+      setCompanionMounted(true);
+    }
+  }, [activeView]);
 
   return (
     <MotionConfig reducedMotion={effectiveMotion === 'reduced' ? 'always' : 'user'}>
@@ -52,11 +73,21 @@ function SanctuaryHome() {
 
         <NavBar />
 
-        {activeView === 'companion' ? (
-          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+        {/* Keep Companion mounted once opened so conversation state is preserved when visiting activities */}
+        {companionMounted && (
+          <main
+            id={activeView === 'companion' ? 'main-content' : undefined}
+            className={
+              activeView === 'companion'
+                ? 'relative z-10 flex w-full flex-1 scroll-mt-20 flex-col'
+                : 'hidden'
+            }
+          >
             <CompanionView />
           </main>
-        ) : (
+        )}
+
+        {activeView === 'home' && (
           <main
             id="main-content"
             className="relative z-10 mx-auto flex w-full max-w-6xl flex-1 scroll-mt-20 flex-col items-center px-4 pt-5 pb-4 sm:px-6 sm:pt-7 lg:px-8 lg:pt-8"
@@ -86,6 +117,30 @@ function SanctuaryHome() {
             <MoodSelector />
 
             <QuickAccessStrip />
+          </main>
+        )}
+
+        {activeView === 'music' && (
+          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <MusicSanctuaryView />
+            </Suspense>
+          </main>
+        )}
+
+        {activeView === 'calm' && (
+          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <CalmSpaceView />
+            </Suspense>
+          </main>
+        )}
+
+        {activeView === 'games' && (
+          <main id="main-content" className="relative z-10 flex w-full flex-1 scroll-mt-20 flex-col">
+            <Suspense fallback={<ViewLoadingFallback />}>
+              <PlaySpaceView />
+            </Suspense>
           </main>
         )}
 

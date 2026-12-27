@@ -31,7 +31,6 @@ def build_crisis_response(
             "నేను AI ప్రోటోటైప్‌ను మాత్రమే మరియు నిజమైన అత్యవసర సహాయాన్ని భర్తీ చేయలేను. "
             "దయచేసి నమ్మకమైన స్నేహితుడు, కుటుంబ సభ్యుడు లేదా శిక్షణ పొందిన నిపుణుడిని ఇప్పుడు సంప్రదించండి:\n"
             "• Tele-MANAS (24/7, ఉచితం): 14416 లేదా 1-800-891-4416\n"
-            "• KIRAN (24/7, ఉచితం): 1800-599-0019\n"
             "• తక్షణ అత్యవసర సహాయం (భారతదేశం): 112"
         )
         if include_abuse:
@@ -45,7 +44,6 @@ def build_crisis_response(
             "Nenu AI prototype matrame, real-world crisis support ni replace cheyalenu. "
             "Dayachesi nammakamaina friend, family member, leda professional ni ippude contact cheyandi:\n"
             "• Tele-MANAS (24/7, toll-free): 14416 leda 1-800-891-4416\n"
-            "• KIRAN (24/7, toll-free): 1800-599-0019\n"
             "• Immediate emergency (India): 112"
         )
         if include_abuse:
@@ -59,7 +57,6 @@ def build_crisis_response(
         "reaching out to a trusted person or trained professional right now is the safest step. "
         "If you're in India, free and confidential support is available around the clock:\n"
         "• Tele-MANAS (24/7, toll-free): 14416 or 1-800-891-4416\n"
-        "• KIRAN (24/7, toll-free): 1800-599-0019\n"
         "• Emergency Response (Police / Ambulance): 112"
     )
     if include_abuse:

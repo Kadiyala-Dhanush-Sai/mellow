@@ -2,7 +2,7 @@ export type ThemeMode = 'light' | 'dark';
 
 export type AnimationIntensity = 'full' | 'gentle' | 'reduced';
 
-export type AppView = 'home' | 'companion';
+export type AppView = 'home' | 'companion' | 'music' | 'calm' | 'games';
 
 export type MoodId =
   | 'happy'
@@ -101,6 +101,7 @@ export interface CreateSessionResponse {
 }
 
 export type ActivityAvailability =
+  | 'available'
   | 'guidance_only'
   | 'coming_phase_5'
   | 'coming_phase_6';

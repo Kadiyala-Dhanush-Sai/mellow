@@ -69,7 +69,7 @@ export function NavBar() {
             className="hidden items-center gap-1 md:flex"
           >
             {SANCTUARY_FEATURES.map((feature) => {
-              const isActive = feature.id === 'companion' && activeView === 'companion';
+              const isActive = feature.id === activeView;
               return (
                 <button
                   key={feature.id}
@@ -139,7 +139,7 @@ export function NavBar() {
         </button>
         {SANCTUARY_FEATURES.map((feature) => {
           const Icon = DOCK_ICONS[feature.id];
-          const isActive = feature.id === 'companion' && activeView === 'companion';
+          const isActive = feature.id === activeView;
           return (
             <button
               key={feature.id}

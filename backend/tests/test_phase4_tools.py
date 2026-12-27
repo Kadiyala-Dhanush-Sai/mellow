@@ -68,7 +68,7 @@ def test_activity_registry_endpoint_and_unknown_activity_rejection() -> None:
     assert reg.status_code == 200
     items = reg.json()
     assert any(a["activity_id"] == "breath_4_6_slow" for a in items)
-    assert any(a["availability"] == "coming_phase_5" for a in items)
+    assert any(a["availability"] == "available" for a in items)
     assert any(a["availability"] == "coming_phase_6" for a in items)
 
     sid, headers = _start_session(client)
@@ -184,7 +184,7 @@ def test_serious_distress_and_injection_suppress_entertainment_tools() -> None:
     assert inj["suggested_actions"] == []
 
 
-def test_unavailable_phase_5_and_6_activities_marked_honestly() -> None:
+def test_phase_5_available_and_phase_6_journal_status() -> None:
     client = _demo_client()
     sid, headers = _start_session(client)
 
@@ -193,7 +193,7 @@ def test_unavailable_phase_5_and_6_activities_marked_honestly() -> None:
         headers=headers,
         json={"session_id": sid, "message": "Can you recommend calm music?"},
     ).json()
-    assert any(a["availability"] == "coming_phase_5" for a in music["suggested_actions"])
+    assert any(a["availability"] == "available" for a in music["suggested_actions"])
 
     journal = client.post(
         "/api/v1/chat",

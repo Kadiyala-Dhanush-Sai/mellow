@@ -61,20 +61,20 @@ export const TRUSTED_ACTIVITY_REGISTRY: Record<string, TrustedActivityEntry> = {
   music_calm_ambience: {
     activityId: 'music_calm_ambience',
     destination: 'music',
-    availability: 'coming_phase_5',
-    availabilityLabel: 'Coming in Phase 5',
+    availability: 'available',
+    availabilityLabel: 'Available now',
   },
   game_bubble_pop: {
     activityId: 'game_bubble_pop',
     destination: 'games',
-    availability: 'coming_phase_5',
-    availabilityLabel: 'Coming in Phase 5',
+    availability: 'available',
+    availabilityLabel: 'Available now',
   },
   game_color_match: {
     activityId: 'game_color_match',
     destination: 'games',
-    availability: 'coming_phase_5',
-    availabilityLabel: 'Coming in Phase 5',
+    availability: 'available',
+    availabilityLabel: 'Available now',
   },
   journal_free_write: {
     activityId: 'journal_free_write',

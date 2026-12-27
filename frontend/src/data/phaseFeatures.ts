@@ -94,8 +94,8 @@ export const SANCTUARY_FEATURES: SanctuaryFeature[] = [
     title: 'Music & ambience',
     shortLabel: 'Music',
     description: 'Curated Telugu, Hindi, and English tracks plus gentle ambient soundscapes.',
-    phaseLabel: 'Coming in Phase 5',
-    available: false,
+    phaseLabel: 'Available now',
+    available: true,
     tone: 'peach',
     plannedHighlights: [
       'Verified music metadata and real playback links — zero invented URLs.',
@@ -108,8 +108,8 @@ export const SANCTUARY_FEATURES: SanctuaryFeature[] = [
     title: 'Calm space',
     shortLabel: 'Calm',
     description: 'Guided breathing, 5-4-3-2-1 grounding, muscle relaxation, and quiet reflection.',
-    phaseLabel: 'Coming in Phase 5',
-    available: false,
+    phaseLabel: 'Available now',
+    available: true,
     tone: 'sage',
     plannedHighlights: [
       'Adjustable breathing pace synced with the ambient orb.',
@@ -122,8 +122,8 @@ export const SANCTUARY_FEATURES: SanctuaryFeature[] = [
     title: 'Gentle mini-games',
     shortLabel: 'Play',
     description: 'Unhurried bubble popping, colour matching, memory cards, drawing, and puzzles.',
-    phaseLabel: 'Coming in Phase 5',
-    available: false,
+    phaseLabel: 'Available now',
+    available: true,
     tone: 'peach',
     plannedHighlights: [
       'Seven non-competitive tactile activities.',

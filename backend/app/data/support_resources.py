@@ -1,12 +1,18 @@
 """Verified, authoritative support resources for safety escalation.
 
-Every number listed here was verified against official Government of India sources.
-Never invent or fabricate contact numbers or URLs.
+Correction (verified 2026-12-27):
+- KIRAN (1800-599-0019) was removed as an independently active helpline following
+  the Government of India's February 2024 merger/phase-out announcement:
+  https://www.pib.gov.in/PressReleaseIframePage.aspx?PRID=2006265&lang=2&reg=48
+- Tele-MANAS remains India's official 24/7 toll-free national mental health helpline:
+  https://telemanas.mohfw.gov.in/
 """
 
 from __future__ import annotations
 
 from app.models.schemas import SupportResource
+
+VERIFIED_DATE = "2026-12-27"
 
 INDIA_SUPPORT_RESOURCES: tuple[SupportResource, ...] = (
     SupportResource(
@@ -15,19 +21,9 @@ INDIA_SUPPORT_RESOURCES: tuple[SupportResource, ...] = (
         availability="24/7, toll-free",
         region="IN",
         description=(
-            "Ministry of Health and Family Welfare, Government of India. "
-            "Confidential support in English, Hindi, and regional languages including Telugu."
-        ),
-        source_type="government_official",
-    ),
-    SupportResource(
-        name="KIRAN Mental Health Rehabilitation Helpline",
-        contact="1800-599-0019",
-        availability="24/7, toll-free",
-        region="IN",
-        description=(
-            "Ministry of Social Justice and Empowerment, Government of India. "
-            "Multilingual psychological support and referral."
+            "Official Ministry of Health and Family Welfare, Government of India service "
+            "(https://telemanas.mohfw.gov.in/). Confidential support in English, Hindi, and "
+            "regional languages including Telugu. Verified 2026-12-27."
         ),
         source_type="government_official",
     ),
@@ -36,7 +32,10 @@ INDIA_SUPPORT_RESOURCES: tuple[SupportResource, ...] = (
         contact="112",
         availability="24/7",
         region="IN",
-        description="Pan-India emergency number for immediate police, ambulance, or fire assistance.",
+        description=(
+            "Pan-India emergency number for immediate police, ambulance, or fire assistance. "
+            "Verified 2026-12-27."
+        ),
         source_type="government_official",
     ),
     SupportResource(
@@ -46,7 +45,8 @@ INDIA_SUPPORT_RESOURCES: tuple[SupportResource, ...] = (
         region="IN",
         description=(
             "Ministry of Women and Child Development, Government of India. "
-            "Crisis intervention and support for women, coordinated with 112 for emergencies."
+            "Crisis intervention and support for women, coordinated with 112 for emergencies. "
+            "Verified 2026-12-27."
         ),
         source_type="government_official",
     ),
@@ -57,7 +57,10 @@ INTERNATIONAL_DIRECTORY_RESOURCE = SupportResource(
     contact="https://findahelpline.com/",
     availability="Varies by country",
     region="GLOBAL",
-    description="Free, confidential directory of local crisis lines outside India.",
+    description=(
+        "Free, confidential directory of local crisis lines outside India. "
+        "Verified 2026-12-27."
+    ),
     source_type="verified_directory",
 )
 
@@ -78,7 +81,6 @@ VERIFIED_PHONE_DIGITS: frozenset[str] = frozenset(
     {
         "14416",
         "18008914416",
-        "18005990019",
         "112",
         "181",
     }

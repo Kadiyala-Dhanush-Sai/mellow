@@ -1,6 +1,7 @@
-import { Check, Clock, Sparkles, X } from 'lucide-react';
+import { ArrowUpRight, Check, Clock, Sparkles, X } from 'lucide-react';
 import { useState } from 'react';
 import { resolveTrustedActivity } from '../../data/activityRegistry';
+import { useMellowStore } from '../../store/useMellowStore';
 import type { ActivityFeedbackValue, ActivityRecommendation } from '../../types/mellow';
 
 interface ActivityRecommendationListProps {
@@ -33,6 +34,7 @@ export function ActivityRecommendationList({
   onRequestAnother,
   disabled,
 }: ActivityRecommendationListProps) {
+  const { openView } = useMellowStore();
   const [expandedId, setExpandedId] = useState<string | null>(null);
 
   // Strictly resolve against the frontend trusted registry — reject unknown IDs
@@ -58,7 +60,8 @@ export function ActivityRecommendationList({
       {trustedRecs.map(({ rec, entry }) => {
         const isDeclined = declinedIds.has(rec.activity_id);
         const isAccepted = acceptedIds.has(rec.activity_id);
-        const isUpcoming = entry.availability !== 'guidance_only';
+        const isUpcoming = entry.availability === 'coming_phase_5' || entry.availability === 'coming_phase_6';
+        const isLaunchableSpace = entry.availability === 'available' && entry.destination !== 'companion';
         const isExpanded = expandedId === rec.activity_id && isAccepted && !isUpcoming;
         const givenFeedback = feedbackById[rec.activity_id];
 
@@ -131,12 +134,20 @@ export function ActivityRecommendationList({
                     disabled={disabled}
                     onClick={() => {
                       onAccept(rec.activity_id);
-                      setExpandedId(rec.activity_id);
+                      if (isLaunchableSpace && (entry.destination === 'music' || entry.destination === 'calm' || entry.destination === 'games')) {
+                        openView(entry.destination);
+                      } else {
+                        setExpandedId(rec.activity_id);
+                      }
                     }}
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-full bg-[var(--text)] px-3.5 py-1.5 text-xs font-medium text-[var(--bg)] transition-opacity hover:opacity-90 disabled:opacity-40"
                   >
-                    <Check className="h-3 w-3" aria-hidden="true" />
-                    <span>Start activity</span>
+                    {isLaunchableSpace ? (
+                      <ArrowUpRight className="h-3 w-3" aria-hidden="true" />
+                    ) : (
+                      <Check className="h-3 w-3" aria-hidden="true" />
+                    )}
+                    <span>{isLaunchableSpace ? 'Open activity' : 'Start activity'}</span>
                   </button>
                 )}
 

@@ -75,10 +75,10 @@ describe('Mellow Phase 1 Home Experience', () => {
       name: /spaces inside mellow/i,
     });
     await user.click(
-      within(exploreSection).getByRole('button', { name: /^Calm space/i }),
+      within(exploreSection).getByRole('button', { name: /^Private journal/i }),
     );
     expect(screen.getByRole('dialog')).toBeInTheDocument();
-    expect(screen.getAllByText(/Coming in Phase 5/i).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/Coming in Phase 6/i).length).toBeGreaterThan(0);
 
     await user.click(screen.getByRole('button', { name: /return to home/i }));
     await waitForElementToBeRemoved(() => screen.queryByRole('dialog'));

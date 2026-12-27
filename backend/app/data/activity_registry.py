@@ -24,6 +24,7 @@ ActivityCategory = Literal[
     "human_support",
 ]
 ActivityAvailability = Literal[
+    "available",
     "guidance_only",
     "coming_phase_5",
     "coming_phase_6",
@@ -117,12 +118,12 @@ ACTIVITY_REGISTRY: dict[str, ActivityDefinition] = {
         category="music",
         title="Ambient rain & soft instrumental",
         description=(
-            "Curated Telugu, Hindi, and English calm tracks with zero autoplay. "
-            "Interactive playback arrives in Phase 5."
+            "Original procedural ambient mixer plus curated Telugu, Hindi, and English "
+            "links with zero autoplay."
         ),
         duration_minutes=5,
         default_parameters={"mood_profile": "calm", "autoplay": False},
-        availability="coming_phase_5",
+        availability="available",
         required_consent=True,
         destination="music",
         is_entertainment=True,
@@ -132,12 +133,11 @@ ACTIVITY_REGISTRY: dict[str, ActivityDefinition] = {
         category="mini_game",
         title="Unhurried bubble popping",
         description=(
-            "A gentle, non-competitive tactile break with zero scores or streaks. "
-            "Interactive mini-games arrive in Phase 5."
+            "A gentle, non-competitive tactile break with zero scores, timers, or streaks."
         ),
         duration_minutes=3,
         default_parameters={"mode": "non_competitive", "scores": False},
-        availability="coming_phase_5",
+        availability="available",
         required_consent=True,
         destination="games",
         is_entertainment=True,
@@ -147,12 +147,11 @@ ACTIVITY_REGISTRY: dict[str, ActivityDefinition] = {
         category="mini_game",
         title="Soft color matching",
         description=(
-            "Match muted pastel tones at your own pace. Zero timers or pressure. "
-            "Arrives in Phase 5."
+            "Match pastel tiles using colour, symbol, and label at your own pace."
         ),
         duration_minutes=4,
         default_parameters={"mode": "non_competitive", "timer": False},
-        availability="coming_phase_5",
+        availability="available",
         required_consent=True,
         destination="games",
         is_entertainment=True,
