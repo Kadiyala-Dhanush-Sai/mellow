@@ -78,7 +78,7 @@ def test_model_cannot_independently_assign_user_confirmed_or_diagnoses() -> None
         {"label": "Overwhelmed", "certainty": "possible"},
         {"label": "Anxious", "certainty": "uncertain"},
     ]
-    assert data["suggested_actions"] == ["Take a quiet pause"]
+    assert all(isinstance(a, dict) and "activity_id" in a for a in data["suggested_actions"])
 
 
 def test_emotion_confirm_dismiss_and_correct_endpoints() -> None:

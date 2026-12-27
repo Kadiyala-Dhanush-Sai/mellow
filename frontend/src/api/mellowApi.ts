@@ -1,4 +1,5 @@
 import type {
+  ActivityFeedbackValue,
   ChatResponse,
   CreateSessionResponse,
   EmotionConfirmationResponse,
@@ -146,6 +147,64 @@ export function updateSessionEmotions(
         corrected_emotions: params.correctedEmotions ?? [],
         possible_trigger: params.possibleTrigger ?? null,
         support_intent: params.supportIntent,
+      }),
+    },
+  );
+}
+
+export function recordActivityDecision(
+  params: {
+    sessionId: string;
+    sessionToken: string;
+    activityId: string;
+    decision: 'accept' | 'decline';
+  },
+  signal?: AbortSignal,
+): Promise<{
+  session_id: string;
+  activity_id: string;
+  decision: 'accept' | 'decline';
+  accepted_activities: string[];
+  declined_activities: string[];
+  message: string;
+}> {
+  return requestJson(
+    `/api/v1/sessions/${encodeURIComponent(params.sessionId)}/activities/decision`,
+    {
+      method: 'POST',
+      signal,
+      headers: { 'X-Session-Token': params.sessionToken },
+      body: JSON.stringify({
+        activity_id: params.activityId,
+        decision: params.decision,
+      }),
+    },
+  );
+}
+
+export function submitActivityFeedback(
+  params: {
+    sessionId: string;
+    sessionToken: string;
+    activityId: string;
+    feedback: ActivityFeedbackValue;
+  },
+  signal?: AbortSignal,
+): Promise<{
+  session_id: string;
+  activity_id: string;
+  feedback: ActivityFeedbackValue;
+  message: string;
+}> {
+  return requestJson(
+    `/api/v1/sessions/${encodeURIComponent(params.sessionId)}/activities/feedback`,
+    {
+      method: 'POST',
+      signal,
+      headers: { 'X-Session-Token': params.sessionToken },
+      body: JSON.stringify({
+        activity_id: params.activityId,
+        feedback: params.feedback,
       }),
     },
   );

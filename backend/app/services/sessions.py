@@ -18,7 +18,13 @@ import threading
 from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 
-from app.models.schemas import EmotionHypothesis, LanguagePreference, SessionMode, SupportIntent
+from app.models.schemas import (
+    ActivityFeedbackValue,
+    EmotionHypothesis,
+    LanguagePreference,
+    SessionMode,
+    SupportIntent,
+)
 from app.services.errors import (
     SessionExpiredError,
     SessionModeMismatchError,
@@ -57,6 +63,9 @@ class SessionRecord:
     asked_confirmations: set[str] = field(default_factory=set)
     possible_trigger: str | None = None
     support_intent: SupportIntent | None = None
+    accepted_activities: set[str] = field(default_factory=set)
+    declined_activities: set[str] = field(default_factory=set)
+    activity_feedback: dict[str, ActivityFeedbackValue] = field(default_factory=dict)
 
 
 @dataclass(frozen=True)
@@ -73,6 +82,9 @@ class SessionSnapshot:
     asked_confirmations: frozenset[str]
     possible_trigger: str | None
     support_intent: SupportIntent | None
+    accepted_activities: frozenset[str]
+    declined_activities: frozenset[str]
+    activity_feedback: tuple[tuple[str, ActivityFeedbackValue], ...]
     expires_at: datetime
 
 
@@ -176,6 +188,9 @@ class SessionStore:
                 asked_confirmations=frozenset(record.asked_confirmations),
                 possible_trigger=record.possible_trigger,
                 support_intent=record.support_intent,
+                accepted_activities=frozenset(record.accepted_activities),
+                declined_activities=frozenset(record.declined_activities),
+                activity_feedback=tuple(record.activity_feedback.items()),
                 expires_at=record.expires_at,
             )
 
@@ -288,8 +303,45 @@ class SessionStore:
                 asked_confirmations=frozenset(record.asked_confirmations),
                 possible_trigger=record.possible_trigger,
                 support_intent=record.support_intent,
+                accepted_activities=frozenset(record.accepted_activities),
+                declined_activities=frozenset(record.declined_activities),
+                activity_feedback=tuple(record.activity_feedback.items()),
                 expires_at=record.expires_at,
             )
+
+    def record_activity_decision(
+        self,
+        *,
+        session_id: str,
+        token: str | None,
+        activity_id: str,
+        decision: str,
+    ) -> tuple[list[str], list[str]]:
+        """Persist explicit user accept/decline of an activity in ephemeral memory."""
+        now = self._utcnow()
+        with self._lock:
+            record = self._verify_record_locked(session_id=session_id, token=token, now=now)
+            if decision == "decline":
+                record.declined_activities.add(activity_id)
+                record.accepted_activities.discard(activity_id)
+            else:
+                record.accepted_activities.add(activity_id)
+                record.declined_activities.discard(activity_id)
+            return sorted(record.accepted_activities), sorted(record.declined_activities)
+
+    def record_activity_feedback(
+        self,
+        *,
+        session_id: str,
+        token: str | None,
+        activity_id: str,
+        feedback: ActivityFeedbackValue,
+    ) -> None:
+        """Store explicit user feedback ephemerally inside the current session."""
+        now = self._utcnow()
+        with self._lock:
+            record = self._verify_record_locked(session_id=session_id, token=token, now=now)
+            record.activity_feedback[activity_id] = feedback
 
     def delete_session(self, *, session_id: str, token: str | None) -> bool:
         """Authenticate and permanently remove a session and its memory."""
@@ -304,6 +356,9 @@ class SessionStore:
             record.active_emotions.clear()
             record.dismissed_emotions.clear()
             record.asked_confirmations.clear()
+            record.accepted_activities.clear()
+            record.declined_activities.clear()
+            record.activity_feedback.clear()
             del self._sessions[session_id]
             return True
 

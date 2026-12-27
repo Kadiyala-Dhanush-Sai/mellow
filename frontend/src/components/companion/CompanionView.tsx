@@ -14,12 +14,15 @@ import {
   createSession,
   deleteSession,
   fetchHealth,
+  recordActivityDecision,
   sendChatMessage,
+  submitActivityFeedback,
   updateSessionEmotions,
 } from '../../api/mellowApi';
 import { MOOD_OPTIONS } from '../../data/phaseFeatures';
 import { useMellowStore } from '../../store/useMellowStore';
 import type {
+  ActivityFeedbackValue,
   ChatMessageItem,
   EmotionHypothesis,
   LanguagePreference,
@@ -27,6 +30,7 @@ import type {
   SupportIntent,
 } from '../../types/mellow';
 import { AmbientOrb } from '../home/AmbientOrb';
+import { ActivityRecommendationList } from './ActivityRecommendationList';
 import { EmotionChips } from './EmotionChips';
 import { SupportResourceCard } from './SupportResourceCard';
 
@@ -66,6 +70,9 @@ export function CompanionView() {
   const [sessionId, setSessionId] = useState<string | null>(null);
   const [sessionToken, setSessionToken] = useState<string | null>(null);
   const [activeEmotions, setActiveEmotions] = useState<EmotionHypothesis[]>([]);
+  const [declinedActivityIds, setDeclinedActivityIds] = useState<Set<string>>(new Set());
+  const [acceptedActivityIds, setAcceptedActivityIds] = useState<Set<string>>(new Set());
+  const [activityFeedback, setActivityFeedback] = useState<Record<string, ActivityFeedbackValue>>({});
   const [messages, setMessages] = useState<ChatMessageItem[]>([]);
 
   const [draft, setDraft] = useState('');
@@ -107,6 +114,9 @@ export function CompanionView() {
         setSessionToken(res.session_token);
         setMode(res.mode);
         setActiveEmotions(res.initial_emotions);
+        setDeclinedActivityIds(new Set());
+        setAcceptedActivityIds(new Set());
+        setActivityFeedback({});
         setMessages([]);
         setStatusNote(
           res.is_demo
@@ -185,6 +195,9 @@ export function CompanionView() {
       setSessionToken(null);
       setMessages([]);
       setActiveEmotions([]);
+      setDeclinedActivityIds(new Set());
+      setAcceptedActivityIds(new Set());
+      setActivityFeedback({});
       setStatusNote('Conversation deleted from server memory and cleared from this tab.');
     } catch (err) {
       const apiErr = err instanceof MellowApiError ? err : null;
@@ -250,6 +263,7 @@ export function CompanionView() {
         possibleTrigger: res.possible_trigger,
         needsConfirmation: res.needs_confirmation,
         conversationStrategy: res.conversation_strategy,
+        suggestedActions: res.suggested_actions,
         safetyRoute: res.safety_route,
         supportResources: res.safety.support_resources,
         disclaimer: res.disclaimer,
@@ -331,6 +345,56 @@ export function CompanionView() {
       setStatusNote(`Updated to what you shared: ${labels.join(', ')}.`);
     } catch {
       setErrorBanner({ message: 'Could not save your correction right now.' });
+    }
+  };
+
+  const handleAcceptActivity = async (activityId: string) => {
+    if (!sessionId || !sessionToken) return;
+    try {
+      const res = await recordActivityDecision({
+        sessionId,
+        sessionToken,
+        activityId,
+        decision: 'accept',
+      });
+      setAcceptedActivityIds(new Set(res.accepted_activities));
+      setDeclinedActivityIds(new Set(res.declined_activities));
+    } catch {
+      setErrorBanner({ message: 'Could not record your choice right now.' });
+    }
+  };
+
+  const handleDeclineActivity = async (activityId: string) => {
+    if (!sessionId || !sessionToken) return;
+    try {
+      const res = await recordActivityDecision({
+        sessionId,
+        sessionToken,
+        activityId,
+        decision: 'decline',
+      });
+      setAcceptedActivityIds(new Set(res.accepted_activities));
+      setDeclinedActivityIds(new Set(res.declined_activities));
+    } catch {
+      setErrorBanner({ message: 'Could not record your choice right now.' });
+    }
+  };
+
+  const handleActivityFeedback = async (
+    activityId: string,
+    feedback: ActivityFeedbackValue,
+  ) => {
+    if (!sessionId || !sessionToken) return;
+    try {
+      await submitActivityFeedback({
+        sessionId,
+        sessionToken,
+        activityId,
+        feedback,
+      });
+      setActivityFeedback((prev) => ({ ...prev, [activityId]: feedback }));
+    } catch {
+      setErrorBanner({ message: 'Could not save your optional feedback right now.' });
     }
   };
 
@@ -610,6 +674,26 @@ export function CompanionView() {
                     isUrgent={isSafetyUrgent}
                   />
                 )}
+
+                {!isUser &&
+                  !isSafetyUrgent &&
+                  msg.safetyRoute !== 'injection_refusal' &&
+                  msg.suggestedActions &&
+                  msg.suggestedActions.length > 0 && (
+                    <ActivityRecommendationList
+                      recommendations={msg.suggestedActions}
+                      declinedIds={declinedActivityIds}
+                      acceptedIds={acceptedActivityIds}
+                      feedbackById={activityFeedback}
+                      onAccept={(id) => void handleAcceptActivity(id)}
+                      onDecline={(id) => void handleDeclineActivity(id)}
+                      onFeedback={(id, fb) => void handleActivityFeedback(id, fb)}
+                      onRequestAnother={() =>
+                        void handleSend('Could you suggest a different calm option?')
+                      }
+                      disabled={sending}
+                    />
+                  )}
 
                 {showEmotionChips && msg.possibleEmotions && (
                   <EmotionChips

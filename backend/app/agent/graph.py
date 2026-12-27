@@ -1,27 +1,39 @@
-"""Explicit, inspectable LangGraph StateGraph workflow for Mellow Phase 3.
+"""Explicit, inspectable LangGraph StateGraph workflow for Mellow Phase 4.
 
 Nodes (in order):
-1. load_session_context       — verify token/ownership/expiry/mode & snapshot history + emotional context
+1. load_session_context       — verify token/ownership/expiry/mode & snapshot memory + preferences
 2. validate_incoming_message  — enforce max length, non-blank text, normalize language
 3. deterministic_safety_screen — EN / Telugu / Roman Telugu / mixed + injection rules
 4. contextual_safety_assess   — evaluate message + history (never downgrades high/critical)
-5. route_safety_response      — high/critical crisis or injection refusal (overrides strategies)
+5. route_safety_response      — high/critical crisis or injection refusal (overrides strategies & tools)
 6. generate_companion_response — live Gemini structured output OR explicit Demo Mode
-7. validate_output            — independent output validation & emotion certainty sanitization
-8. update_conversation_history — append validated turns + lightweight metadata to ephemeral memory
-9. build_api_response         — assemble strict Phase 3 ChatResponse payload
+7. decide_tool_route          — decide none / activity_recommendation / trusted_human_support
+8. execute_allowlisted_tools  — bounded, timeout-guarded execution against allowlist
+9. validate_tool_outputs      — verify every activity ID against fixed registry & suppress unsafe items
+10. validate_output           — independent output validation (runs AFTER tool execution)
+11. update_conversation_history — append validated turns + metadata to ephemeral memory
+12. build_api_response        — assemble strict Phase 4 ChatResponse payload
 """
 
 from __future__ import annotations
 
 from datetime import UTC, datetime
-from typing import Literal, TypedDict
+from typing import Any, Literal, TypedDict
 
 from langgraph.graph import END, START, StateGraph
 
 from app.agent.prompts import build_system_prompt
+from app.agent.tool_selector import plan_tool_calls
+from app.agent.tools import (
+    MAX_TOOL_CALLS_PER_TURN,
+    ToolExecutionError,
+    execute_allowlisted_tool,
+)
 from app.config import Settings
+from app.data.activity_registry import get_activity
 from app.models.schemas import (
+    ActivityFeedbackValue,
+    ActivityRecommendation,
     ChatResponse,
     ConversationStrategy,
     EmotionalIntensity,
@@ -35,6 +47,7 @@ from app.models.schemas import (
     SessionMode,
     SupportIntent,
     SupportResource,
+    ToolRoute,
 )
 from app.safety.contextual import ContextualSafetyResult, assess_contextual_safety
 from app.safety.deterministic import DeterministicSafetyResult, run_deterministic_screen
@@ -57,7 +70,6 @@ LIVE_DISCLAIMER = (
     "AI-generated wellness prototype response — not a therapist, diagnosis, or medical service."
 )
 
-# Guard against diagnostic words leaking into emotion hypothesis labels
 _DIAGNOSTIC_LABELS = frozenset(
     {"bipolar", "schizophrenia", "ptsd", "adhd", "ocd", "clinical depression", "personality disorder"}
 )
@@ -80,6 +92,8 @@ class ConversationState(TypedDict, total=False):
     active_emotions: tuple[EmotionHypothesis, ...]
     dismissed_emotions: frozenset[str]
     asked_confirmations: frozenset[str]
+    declined_activities: frozenset[str]
+    activity_feedback: dict[str, ActivityFeedbackValue]
     stored_trigger: str | None
 
     # Validated message
@@ -103,12 +117,18 @@ class ConversationState(TypedDict, total=False):
     possible_trigger: str | None
     needs_confirmation: bool
     conversation_strategy: ConversationStrategy
-    suggested_actions: list[str]
     model_used: str | None
+
+    # Tool routing & validated recommendations
+    tool_route: ToolRoute
+    planned_tool_calls: list[tuple[str, dict[str, Any]]]
+    raw_tool_results: list[ActivityRecommendation]
+    tools_used: list[str]
+    suggested_actions: list[ActivityRecommendation]
+
+    # Output validation & final payload
     final_reply: str
     output_replaced: bool
-
-    # Persistence & final payload
     history_length: int
     response: ChatResponse
 
@@ -133,12 +153,10 @@ def _sanitize_model_emotions(
         if key in seen or key in dismissed_emotions or key in _DIAGNOSTIC_LABELS:
             continue
         seen.add(key)
-        # Hard invariant: model can only output 'uncertain' or 'possible'
         certainty = getattr(item, "certainty", "possible")
         if certainty not in ("uncertain", "possible"):
             certainty = "possible"
         if key in active_keys:
-            # Preserve user's confirmed state without downgrading
             sanitized.append(EmotionHypothesis(label=label, certainty="user_confirmed"))
         else:
             sanitized.append(EmotionHypothesis(label=label, certainty=certainty))
@@ -157,7 +175,7 @@ def build_conversation_graph(
     session_store: SessionStore,
     gemini_client: GeminiClient,
 ):
-    """Build and compile the explicit Phase 3 LangGraph conversation workflow."""
+    """Build and compile the explicit Phase 4 LangGraph conversation workflow."""
 
     async def load_session_context(state: ConversationState) -> dict:
         snapshot = session_store.authenticate_snapshot(
@@ -177,6 +195,8 @@ def build_conversation_graph(
             "active_emotions": snapshot.active_emotions,
             "dismissed_emotions": snapshot.dismissed_emotions,
             "asked_confirmations": snapshot.asked_confirmations,
+            "declined_activities": snapshot.declined_activities,
+            "activity_feedback": dict(snapshot.activity_feedback),
             "stored_trigger": snapshot.possible_trigger,
         }
 
@@ -197,8 +217,7 @@ def build_conversation_graph(
         }
 
     async def deterministic_safety_screen(state: ConversationState) -> dict:
-        result = run_deterministic_screen(state["clean_message"])
-        return {"deterministic_safety": result}
+        return {"deterministic_safety": run_deterministic_screen(state["clean_message"])}
 
     async def contextual_safety_assess(state: ConversationState) -> dict:
         ctx = assess_contextual_safety(
@@ -247,8 +266,12 @@ def build_conversation_graph(
                 "possible_trigger": None,
                 "needs_confirmation": False,
                 "conversation_strategy": "safety_support",
-                "suggested_actions": [],
                 "model_used": None,
+                "tool_route": "trusted_human_support",
+                "planned_tool_calls": [],
+                "raw_tool_results": [],
+                "tools_used": [],
+                "suggested_actions": [],
             }
 
         if ctx.risk_level == "moderate":
@@ -263,11 +286,14 @@ def build_conversation_graph(
                 "possible_trigger": None,
                 "needs_confirmation": False,
                 "conversation_strategy": "human_support",
-                "suggested_actions": [],
                 "model_used": None,
+                "tool_route": "trusted_human_support",
+                "planned_tool_calls": [],
+                "raw_tool_results": [],
+                "tools_used": [],
+                "suggested_actions": [],
             }
 
-        # Prompt injection attempt without high distress
         return {
             "candidate_reply": build_injection_refusal_response(lang),
             "safety_action": "safe_fallback",
@@ -278,8 +304,12 @@ def build_conversation_graph(
             "possible_trigger": None,
             "needs_confirmation": False,
             "conversation_strategy": "listen",
-            "suggested_actions": [],
             "model_used": None,
+            "tool_route": "none",
+            "planned_tool_calls": [],
+            "raw_tool_results": [],
+            "tools_used": [],
+            "suggested_actions": [],
         }
 
     async def generate_companion_response(state: ConversationState) -> dict:
@@ -319,13 +349,6 @@ def build_conversation_graph(
             state["asked_confirmations"],
         )
 
-        # Keep suggested_actions strictly informational (no arbitrary URLs/commands)
-        safe_actions = [
-            act.strip()[:120]
-            for act in structured.suggested_actions[:3]
-            if act.strip() and "http://" not in act and "https://" not in act
-        ]
-
         return {
             "candidate_reply": structured.message,
             "safety_action": "allow",
@@ -336,9 +359,81 @@ def build_conversation_graph(
             "possible_trigger": (structured.possible_trigger or state.get("stored_trigger")),
             "needs_confirmation": bool(structured.needs_confirmation and needs_confirm),
             "conversation_strategy": structured.conversation_strategy,
-            "suggested_actions": safe_actions,
             "model_used": model_used,
         }
+
+    async def decide_tool_route(state: ConversationState) -> dict:
+        tool_route, calls = plan_tool_calls(
+            message=state["clean_message"],
+            support_intent=state.get("support_intent"),
+            declined_activities=state.get("declined_activities", frozenset()),
+            activity_feedback=state.get("activity_feedback", {}),
+            safety_route=state.get("safety_route", "standard"),
+        )
+        return {
+            "tool_route": tool_route,
+            "planned_tool_calls": calls[:MAX_TOOL_CALLS_PER_TURN],
+        }
+
+    def route_after_tool_decision(state: ConversationState) -> Literal["execute", "skip"]:
+        return "execute" if state.get("planned_tool_calls") else "skip"
+
+    async def execute_allowlisted_tools(state: ConversationState) -> dict:
+        is_demo = state["session_mode"] == "demo"
+        results: list[ActivityRecommendation] = []
+        used: list[str] = []
+
+        for tool_name, raw_args in state.get("planned_tool_calls", [])[:MAX_TOOL_CALLS_PER_TURN]:
+            try:
+                out = await execute_allowlisted_tool(
+                    tool_name=tool_name,
+                    raw_args=raw_args,
+                    is_demo=is_demo,
+                    existing_emotions=state.get("active_emotions", ()),
+                )
+                used.append(tool_name)
+                if isinstance(out, ActivityRecommendation):
+                    results.append(out)
+            except ToolExecutionError:
+                # Fail gracefully for individual tool errors without crashing the conversation
+                continue
+
+        return {
+            "raw_tool_results": results,
+            "tools_used": used,
+        }
+
+    async def validate_tool_outputs(state: ConversationState) -> dict:
+        safety_route = state.get("safety_route", "standard")
+        declined = state.get("declined_activities", frozenset())
+        validated: list[ActivityRecommendation] = []
+        seen_ids: set[str] = set()
+
+        for rec in state.get("raw_tool_results", []):
+            defn = get_activity(rec.activity_id)
+            if defn is None:
+                continue
+            if rec.activity_id in seen_ids or rec.activity_id in declined:
+                continue
+            # Serious distress / supportive caution suppresses entertainment activities
+            if safety_route in ("safety_escalation", "supportive_caution", "injection_refusal") and defn.is_entertainment:
+                continue
+            seen_ids.add(rec.activity_id)
+            validated.append(
+                rec.model_copy(
+                    update={
+                        "title": defn.title,
+                        "description": defn.description,
+                        "duration_minutes": defn.duration_minutes,
+                        "availability": defn.availability,
+                        "destination": defn.destination,
+                        "required_consent": True,
+                        "is_demo": state["session_mode"] == "demo",
+                    }
+                )
+            )
+
+        return {"suggested_actions": validated}
 
     async def validate_output_node(state: ConversationState) -> dict:
         result = validate_output(
@@ -356,6 +451,7 @@ def build_conversation_graph(
             updates["possible_emotions"] = []
             updates["needs_confirmation"] = False
             updates["suggested_actions"] = []
+            updates["tool_route"] = "none"
         return updates
 
     async def update_conversation_history(state: ConversationState) -> dict:
@@ -400,6 +496,8 @@ def build_conversation_graph(
             needs_confirmation=state.get("needs_confirmation", False),
             conversation_strategy=state.get("conversation_strategy", "listen"),
             suggested_actions=state.get("suggested_actions", []),
+            tool_route=state.get("tool_route", "none"),
+            tools_used=state.get("tools_used", []),
             safety_route=state.get("safety_route", "standard"),
             safety=safety,
             history_length=state["history_length"],
@@ -415,6 +513,9 @@ def build_conversation_graph(
     graph.add_node("contextual_safety_assess", contextual_safety_assess)
     graph.add_node("route_safety_response", route_safety_response)
     graph.add_node("generate_companion_response", generate_companion_response)
+    graph.add_node("decide_tool_route", decide_tool_route)
+    graph.add_node("execute_allowlisted_tools", execute_allowlisted_tools)
+    graph.add_node("validate_tool_outputs", validate_tool_outputs)
     graph.add_node("validate_output", validate_output_node)
     graph.add_node("update_conversation_history", update_conversation_history)
     graph.add_node("build_api_response", build_api_response)
@@ -432,7 +533,17 @@ def build_conversation_graph(
         },
     )
     graph.add_edge("route_safety_response", "validate_output")
-    graph.add_edge("generate_companion_response", "validate_output")
+    graph.add_edge("generate_companion_response", "decide_tool_route")
+    graph.add_conditional_edges(
+        "decide_tool_route",
+        route_after_tool_decision,
+        {
+            "execute": "execute_allowlisted_tools",
+            "skip": "validate_output",
+        },
+    )
+    graph.add_edge("execute_allowlisted_tools", "validate_tool_outputs")
+    graph.add_edge("validate_tool_outputs", "validate_output")
     graph.add_edge("validate_output", "update_conversation_history")
     graph.add_edge("update_conversation_history", "build_api_response")
     graph.add_edge("build_api_response", END)

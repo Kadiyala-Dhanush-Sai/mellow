@@ -100,6 +100,30 @@ export interface CreateSessionResponse {
   notice: string;
 }
 
+export type ActivityAvailability =
+  | 'guidance_only'
+  | 'coming_phase_5'
+  | 'coming_phase_6';
+
+export type ActivityFeedbackValue =
+  | 'helped_little'
+  | 'helped_lot'
+  | 'didnt_help'
+  | 'prefer_not_to_answer';
+
+export interface ActivityRecommendation {
+  activity_id: string;
+  title: string;
+  description: string;
+  duration_minutes: number | null;
+  reason: string;
+  parameters: Record<string, string | number | boolean>;
+  availability: ActivityAvailability;
+  destination: 'companion' | 'music' | 'calm' | 'games' | 'journal';
+  required_consent: boolean;
+  is_demo: boolean;
+}
+
 export interface ChatResponse {
   session_id: string;
   message: string;
@@ -113,7 +137,9 @@ export interface ChatResponse {
   possible_trigger: string | null;
   needs_confirmation: boolean;
   conversation_strategy: ConversationStrategy;
-  suggested_actions: string[];
+  suggested_actions: ActivityRecommendation[];
+  tool_route?: 'none' | 'activity_recommendation' | 'trusted_human_support';
+  tools_used?: string[];
   safety_route: SafetyRoute;
   safety: SafetyStatus;
   history_length: number;
@@ -151,6 +177,7 @@ export interface ChatMessageItem {
   possibleTrigger?: string | null;
   needsConfirmation?: boolean;
   conversationStrategy?: ConversationStrategy;
+  suggestedActions?: ActivityRecommendation[];
   safetyRoute?: SafetyRoute;
   supportResources?: SupportResource[];
   disclaimer?: string;

@@ -7,6 +7,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.data.activity_registry import ActivityAvailability, TrustedDestination
+
 SessionMode = Literal["demo", "live"]
 LanguagePreference = Literal["en", "te", "te-roman", "mixed", "auto"]
 SupportIntent = Literal["listen", "advice", "distraction", "unsure"]
@@ -33,6 +35,72 @@ SafetyRoute = Literal[
     "injection_refusal",
     "output_replaced",
 ]
+ActivityFeedbackValue = Literal[
+    "helped_little",
+    "helped_lot",
+    "didnt_help",
+    "prefer_not_to_answer",
+]
+ToolRoute = Literal["none", "activity_recommendation", "trusted_human_support"]
+
+
+class ActivityRecommendation(BaseModel):
+    """Validated, consent-before-launch activity recommendation from the fixed registry."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    activity_id: str = Field(..., min_length=2, max_length=64)
+    title: str
+    description: str
+    duration_minutes: int | None = None
+    reason: str = Field(..., min_length=1, max_length=180)
+    parameters: dict[str, str | int | bool] = Field(default_factory=dict)
+    availability: ActivityAvailability
+    destination: TrustedDestination
+    required_consent: bool = True
+    is_demo: bool = False
+
+
+class ActivityDecisionRequest(BaseModel):
+    """Explicit user accept or decline of a recommended activity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    activity_id: str = Field(..., min_length=2, max_length=64)
+    decision: Literal["accept", "decline"]
+
+
+class ActivityDecisionResponse(BaseModel):
+    """Confirmation of user consent/decline stored ephemerally in session."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    activity_id: str
+    decision: Literal["accept", "decline"]
+    accepted_activities: list[str]
+    declined_activities: list[str]
+    message: str
+
+
+class ActivityFeedbackRequest(BaseModel):
+    """Explicit optional user feedback on a completed/tried activity."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    activity_id: str = Field(..., min_length=2, max_length=64)
+    feedback: ActivityFeedbackValue
+
+
+class ActivityFeedbackResponse(BaseModel):
+    """Ephemeral feedback acknowledgement (no scores or streaks)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    session_id: str
+    activity_id: str
+    feedback: ActivityFeedbackValue
+    message: str
 
 
 class SupportResource(BaseModel):
@@ -236,7 +304,9 @@ class ChatResponse(BaseModel):
     possible_trigger: str | None = None
     needs_confirmation: bool = False
     conversation_strategy: ConversationStrategy = "listen"
-    suggested_actions: list[str] = Field(default_factory=list)
+    suggested_actions: list[ActivityRecommendation] = Field(default_factory=list)
+    tool_route: ToolRoute = "none"
+    tools_used: list[str] = Field(default_factory=list)
     safety_route: SafetyRoute = "standard"
     safety: SafetyStatus
     history_length: int

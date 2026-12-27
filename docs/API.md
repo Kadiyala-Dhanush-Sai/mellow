@@ -158,3 +158,43 @@ In addition to Phase 2 fields (`session_id`, `reply`, `mode`, `is_demo`, `model_
 - `conversation_strategy`: `"listen" | "clarify" | "gentle_advice" | "distraction" | "human_support" | "safety_support"`
 - `suggested_actions`: `string[]` (informational only; empty on safety routes)
 - `safety_route`: `"standard" | "supportive_caution" | "safety_escalation" | "injection_refusal" | "output_replaced"`
+
+---
+
+## Phase 4 Agentic Tools & Activity Registry
+
+### `GET /api/v1/activities`
+Returns the canonical fixed trusted activity registry (`activity_id`, `category`, `title`, `description`, `duration_minutes`, `default_parameters`, `availability`, `required_consent`, `destination`, `is_entertainment`).
+
+### `POST /api/v1/sessions/{session_id}/activities/decision`
+Records explicit user consent (`accept`) or decline (`decline`) for a trusted activity ID. Unknown activity IDs return `404 unknown_activity_id`.
+
+**Headers:** `X-Session-Token: <session_token>`
+
+```json
+{ "activity_id": "breath_4_6_slow", "decision": "accept" }
+```
+
+### `POST /api/v1/sessions/{session_id}/activities/feedback`
+Records optional explicit user feedback ephemerally inside the current session (`helped_little`, `helped_lot`, `didnt_help`, `prefer_not_to_answer`). Never fabricated or submitted automatically by the LLM.
+
+**Headers:** `X-Session-Token: <session_token>`
+
+```json
+{ "activity_id": "breath_4_6_slow", "feedback": "helped_little" }
+```
+
+### Documented Tool Allowlist (`backend/app/agent/tools.py`)
+| Tool | Arguments | Return Type | Purpose |
+| --- | --- | --- | --- |
+| `estimate_emotion` | `hint?: str` | `dict` | Reuses existing session emotional context (no extra LLM call) |
+| `recommend_music` | `mood_profile`, `reason` | `ActivityRecommendation` | Recommends calm music preview (`coming_phase_5`, zero autoplay) |
+| `select_breathing_exercise` | `style`, `reason` | `ActivityRecommendation` | Gentle breathing guidance with zero forced breath-holding |
+| `select_grounding_exercise` | `style`, `reason` | `ActivityRecommendation` | 5–4–3–2–1 or anchor-object grounding guidance |
+| `recommend_mini_game` | `preference`, `reason` | `ActivityRecommendation` | Non-competitive mini-game preview (`coming_phase_5`) |
+| `get_journaling_prompts` | `style`, `reason` | `ActivityRecommendation` | Browser-local journaling prompts preview (`coming_phase_6`) |
+| `suggest_creative_activity` | `reason` | `ActivityRecommendation` | Low-pressure doodle / word pause guidance |
+| `manage_study_stress` | `focus_minutes`, `reason` | `ActivityRecommendation` | One-task 10-minute study reset guidance |
+| `suggest_gentle_movement` | `has_limitation`, `reason` | `ActivityRecommendation \| None` | Seated stretch guidance; returns `None` if user reports limitation |
+| `trusted_person_support` | `reason` | `ActivityRecommendation` | Human support suggestion (`auto_contact: false`) |
+| `collect_activity_feedback` | `activity_id`, `feedback` | `dict` | **User-only** feedback tool; blocked from autonomous LLM calls |

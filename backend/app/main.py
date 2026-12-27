@@ -17,7 +17,7 @@ from fastapi.responses import JSONResponse
 
 from app.agent.graph import build_conversation_graph
 from app.config import Settings, get_settings
-from app.routers import chat, health, sessions
+from app.routers import activities, chat, health, sessions
 from app.services.errors import MellowError, RateLimitExceededError
 from app.services.gemini import ChatModelProtocol, GeminiClient
 from app.services.rate_limiter import SlidingWindowRateLimiter
@@ -111,6 +111,7 @@ def create_app(
     app.include_router(health.router)
     app.include_router(sessions.router)
     app.include_router(chat.router)
+    app.include_router(activities.router)
 
     return app
 
